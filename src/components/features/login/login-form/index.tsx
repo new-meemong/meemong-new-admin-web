@@ -34,7 +34,7 @@ export default function LoginForm() {
           sessionStorage.setItem("adminPassword", password);
         }
 
-        router.push("/user");
+        router.push("/dashboard");
       } catch (error) {
         console.log(error);
       }

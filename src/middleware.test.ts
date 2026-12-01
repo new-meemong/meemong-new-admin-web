@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
-import { config } from "./middleware";
+import { NextRequest } from "next/server";
+import { config, middleware } from "./middleware";
 
 describe("middleware route matching", () => {
   it.each([
@@ -20,4 +21,17 @@ describe("middleware route matching", () => {
       expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
     },
   );
+});
+
+it.each(["/", "/login"])("opens the dashboard for a signed-in admin at %s", async (path) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
+  try {
+    const request = new NextRequest(new URL(path, "http://localhost"), {
+      headers: { cookie: "accessToken=test-token" },
+    });
+    const response = await middleware(request);
+    expect(response.headers.get("location")).toBe("http://localhost/dashboard");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

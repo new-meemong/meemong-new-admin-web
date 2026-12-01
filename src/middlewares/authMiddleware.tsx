@@ -27,9 +27,8 @@ export async function authMiddleware(request: NextRequest) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
 
-    // 로그인된 사용자가 /login 또는 / 경로 접근 시 → /user로 이동
     if (isLoginPage || isRoot) {
-      return NextResponse.redirect(new URL("/user", request.url));
+      return NextResponse.redirect(new URL("/dashboard", request.url));
     }
 
     return null; // 정상 통과
