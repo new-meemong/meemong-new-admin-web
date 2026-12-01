@@ -126,3 +126,28 @@ describe("review special menu analysis API", () => {
     }
   });
 });
+
+it("판정에는 현재 접수 버전과 선택한 순서의 사유만 전송한다", async () => {
+  const body = {
+    status: "REJECTED",
+    submissionVersion: 3,
+    reasonCodeList: ["PRICE_MISMATCH", "DIFFERENT_TREATMENT"],
+  };
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    expect(new URL(url).pathname).toBe(
+      "/api/v1/admins/time-sale-menus/7/price-verification-decisions",
+    );
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toStrictEqual(body);
+    return Response.json({ data: body });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const decision = {
+    ...body,
+    status: "REJECTED" as const,
+    id: 7,
+    updatedAt: "read-only",
+  };
+  await timeSaleMenuAPI.decide(decision);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

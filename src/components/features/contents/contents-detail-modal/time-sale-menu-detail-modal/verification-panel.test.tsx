@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { expect, it, vi } from "vitest";
+import { VerificationPanel } from "./verification-panel";
+import type { ITimeSaleMenu } from "@/models/timeSaleMenus";
+
+it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 시 최신 상세를 다시 요청한다", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://example.test");
+  const menu = {
+    id: 71,
+    name: "테스트 메뉴",
+    originalPrice: 10000,
+    discountPrice: 7000,
+    priceVerification: {
+      status: "PENDING",
+      submissionVersion: 7,
+      submittedAt: "2026-11-30T10:00:00Z",
+      reasonCodeList: [],
+    },
+  } as unknown as ITimeSaleMenu;
+  const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
+    async () => {
+      return Response.json(
+        { message: "접수 내용이 변경됐어요." },
+        { status: 409 },
+      );
+    },
+  );
+  vi.stubGlobal("fetch", fetch);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host),
+    client = new QueryClient();
+  const onReload = vi.fn(async () => {}),
+    onSaved = vi.fn(async () => {});
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <VerificationPanel
+            menu={menu}
+            onReload={onReload}
+            onSaved={onSaved}
+            onNext={async () => {}}
+          />
+        </QueryClientProvider>,
+      ),
+    );
+    await act(async () =>
+      host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click(),
+    );
+    const save = [...host.querySelectorAll("button")].find(
+      (x) => x.textContent === "판정 저장",
+    )!;
+    expect(save.disabled).toBe(true);
+    const reasons = host.querySelectorAll<HTMLInputElement>(
+      'input[type="checkbox"]',
+    );
+    await act(async () => reasons[1].click());
+    await act(async () => reasons[0].click());
+    await act(async () => save.click());
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0];
+    expect(new URL(url).pathname).toBe(
+      "/api/v1/admins/time-sale-menus/71/price-verification-decisions",
+    );
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toStrictEqual({
+      status: "REJECTED",
+      submissionVersion: 7,
+      reasonCodeList: ["PRICE_MISMATCH", "MENU_OR_PRICE_NOT_VISIBLE"],
+    });
+    expect(onReload).toHaveBeenCalledOnce();
+    expect(onSaved).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    client.clear();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});

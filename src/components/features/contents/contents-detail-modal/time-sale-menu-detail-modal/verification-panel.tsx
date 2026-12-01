@@ -1,0 +1,285 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  DecisionStatus,
+  ITimeSaleMenu,
+  verificationLabels,
+} from "@/models/timeSaleMenus";
+import { useVerificationDecision } from "@/queries/timeSaleMenus";
+import { formatDate } from "@/utils/date";
+import { formatPrice } from "@/utils/price";
+import { toast } from "react-toastify";
+
+const reasons = [
+  ["MENU_OR_PRICE_NOT_VISIBLE", "캡처에서 메뉴 이름이나 가격이 보이지 않아요"],
+  ["PRICE_MISMATCH", "캡처의 가격과 미몽 정가가 달라요"],
+  ["NOT_NAVER_RESERVATION", "네이버 예약 화면 캡처가 아니에요"],
+  ["OWNERSHIP_UNCLEAR", "내 예약 메뉴인지 확인할 수 없어요"],
+  ["DIFFERENT_TREATMENT", "등록한 시술과 다른 메뉴예요"],
+  [
+    "NAVER_PRICE_CHANGED",
+    "네이버 가격이 미몽 정가와 달라졌어요 (인증 취소 전용)",
+  ],
+] as const;
+
+function httpUrl(value?: string | null) {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    if (["https:", "http:"].includes(url.protocol)) return url.href;
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+export function VerificationPanel({
+  menu,
+  onSaved,
+  onNext,
+  onReload,
+}: {
+  menu: ITimeSaleMenu;
+  onSaved: () => Promise<void>;
+  onNext: () => Promise<void>;
+  onReload: () => Promise<unknown>;
+}) {
+  const v = menu.priceVerification;
+  const [decision, setDecision] = useState<DecisionStatus | null>(null);
+  const [codes, setCodes] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const mutation = useVerificationDecision();
+  const capture = httpUrl(v?.imageUrl);
+  const naver = httpUrl(
+    menu.naverReservationUrl ?? menu.designer?.storeReservationUrl,
+  );
+  const waitingDays = v?.submittedAt
+    ? Math.max(
+        0,
+        Math.floor((Date.now() - Date.parse(v.submittedAt)) / 86400000),
+      )
+    : null;
+  const choices: DecisionStatus[] =
+    v?.status === "PENDING"
+      ? ["VERIFIED", "REJECTED"]
+      : v?.status === "VERIFIED"
+        ? ["CANCELED"]
+        : [];
+  const labels = {
+    VERIFIED: "인증",
+    REJECTED: "인증 안 됨",
+    CANCELED: "인증 취소",
+  };
+  const decisions = menu.priceVerificationDecisionList ?? [];
+  const submissions = new Map<number, string>();
+  for (const row of [...decisions, ...(v ? [v] : [])]) {
+    if (row.submittedAt)
+      submissions.set(row.submissionVersion, row.submittedAt);
+  }
+  const history = [
+    ...Array.from(submissions.values(), (time) => ({
+      time,
+      label: "디자이너 접수",
+    })),
+    ...decisions.map((row) => ({
+      time: row.decidedAt,
+      label:
+        row.status === "CANCELED"
+          ? "인증 취소"
+          : verificationLabels[row.status],
+    })),
+  ];
+  history.sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+
+  async function save() {
+    if (!v || !decision || busy || !choices.includes(decision)) return;
+    setBusy(true);
+    try {
+      await mutation.mutateAsync({
+        id: menu.id,
+        status: decision,
+        submissionVersion: v.submissionVersion,
+        reasonCodeList: codes,
+      });
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "판정을 저장하지 못했습니다.",
+      );
+      await onReload().finally(() => setBusy(false));
+      return;
+    }
+    toast.success("판정을 저장했습니다.");
+    try {
+      await onSaved();
+    } catch {
+      toast.error("목록을 다시 불러오지 못했습니다.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,520fr)_minmax(0,480fr)_minmax(0,712fr)] gap-8 overflow-auto py-6">
+        <section>
+          <h3 className="mb-3 text-lg font-semibold">제출한 캡처</h3>
+          {capture ? (
+            <>
+              <img
+                className="h-[600px] w-full rounded-xl bg-gray-200 object-contain"
+                src={capture}
+                alt="디자이너가 올린 네이버 예약 캡처"
+              />
+              <a href={capture} target="_blank" rel="noreferrer">
+                새 탭에서 크게 보기
+              </a>
+            </>
+          ) : (
+            "제출한 캡처가 없어요"
+          )}
+          {naver && (
+            <a
+              className="ml-4 underline"
+              href={naver}
+              target="_blank"
+              rel="noreferrer"
+            >
+              네이버 예약 링크 열기
+            </a>
+          )}
+          {v?.submittedAt && (
+            <p>{formatDate(v.submittedAt, "MM.DD HH:mm")} 접수</p>
+          )}
+        </section>
+        <section>
+          <h3 className="mb-3 text-lg font-semibold">앱 미리보기</h3>
+          <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white pb-5">
+            <div className="aspect-[480/400] w-full bg-gray-300">
+              {httpUrl(menu.thumbnailImageUrl) && (
+                <img
+                  className="h-full w-full object-cover"
+                  src={menu.thumbnailImageUrl!}
+                  alt="상품 사진"
+                />
+              )}
+            </div>
+            <div className="flex flex-col gap-1.5 px-5 pt-5 leading-normal">
+              <strong className="text-xl text-gray-800">{menu.name}</strong>
+              <del className="text-[17px] text-gray-400">
+                {formatPrice(menu.originalPrice)}
+              </del>
+              <div className="flex items-baseline gap-1.5 text-2xl font-bold">
+                {menu.originalPrice > 0 && (
+                  <span className="text-red-500">
+                    {Math.round(
+                      100 * (1 - menu.discountPrice / menu.originalPrice),
+                    )}
+                    %
+                  </span>
+                )}
+                <span className="text-gray-800">
+                  {formatPrice(menu.discountPrice)}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section>
+          <h3 className="mb-4 text-lg font-semibold">
+            판정{" "}
+            <small>
+              {v?.status === "PENDING" && waitingDays != null
+                ? `확인 중 ${waitingDays}일째`
+                : verificationLabels[v?.status ?? "NONE"]}
+            </small>
+          </h3>
+          <fieldset disabled={busy} className="flex gap-4">
+            {choices.map((value) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="decision"
+                  checked={decision === value}
+                  onChange={() => {
+                    setDecision(value);
+                    setCodes([]);
+                  }}
+                />{" "}
+                {labels[value]}
+              </label>
+            ))}
+          </fieldset>
+          {(decision === "REJECTED" || decision === "CANCELED") && (
+            <fieldset disabled={busy} className="my-5 space-y-2">
+              <legend>이유 · 1개 이상, 디자이너에게 그대로 보여요</legend>
+              {reasons
+                .filter(([code]) =>
+                  decision === "CANCELED"
+                    ? [
+                        "OWNERSHIP_UNCLEAR",
+                        "DIFFERENT_TREATMENT",
+                        "NAVER_PRICE_CHANGED",
+                      ].includes(code)
+                    : code !== "NAVER_PRICE_CHANGED",
+                )
+                .map(([code, label]) => (
+                  <label className="block" key={code}>
+                    <input
+                      type="checkbox"
+                      checked={codes.includes(code)}
+                      onChange={(e) =>
+                        setCodes(
+                          e.target.checked
+                            ? [...codes, code]
+                            : codes.filter((c) => c !== code),
+                        )
+                      }
+                    />{" "}
+                    {label}
+                  </label>
+                ))}
+            </fieldset>
+          )}
+          <h4 className="mt-5 font-semibold">판정 기록</h4>
+          {history
+            .filter((row) => row.time)
+            .map((row, i) => (
+              <p key={i}>
+                {formatDate(row.time!, "MM.DD HH:mm")}　{row.label}
+              </p>
+            ))}
+        </section>
+      </div>
+      <div className="flex justify-center gap-4 border-t py-5">
+        {v?.status === "PENDING" && (
+          <Button
+            variant="outline"
+            className="h-[51px] w-[200px]"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onNext();
+              } catch {
+                toast.error("다음 메뉴를 불러오지 못했습니다.");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            건너뛰기
+          </Button>
+        )}
+        <Button
+          className="h-[49px] w-[200px]"
+          disabled={
+            busy || !decision || (decision !== "VERIFIED" && !codes.length)
+          }
+          onClick={save}
+        >
+          판정 저장
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 export type TimeSaleMenuOrderBy =
+  | "priceVerificationWaitingAsc"
   | "latest"
   | "viewCountDesc"
   | "reservationRequestCountDesc"
@@ -89,6 +90,8 @@ export interface ITimeSaleMenuUserInfo {
 }
 
 export interface ITimeSaleMenu {
+  priceVerification?: MenuPriceVerification;
+  priceVerificationDecisionList?: MenuPriceVerification[];
   id: number;
   designerInfoId: number;
   name: string;
@@ -125,4 +128,23 @@ export interface ITimeSaleMenu {
   isFavorite: boolean;
   distance: number | null;
   userInfo: ITimeSaleMenuUserInfo | null;
+}
+
+export type DecisionStatus = "VERIFIED" | "REJECTED" | "CANCELED";
+export type VerificationStatus = DecisionStatus | "PENDING" | "NONE";
+export const verificationLabels: Record<VerificationStatus, string> = {
+  NONE: "-",
+  VERIFIED: "인증됨",
+  PENDING: "확인 중",
+  REJECTED: "인증 안 됨",
+  CANCELED: "인증 안 됨",
+};
+
+export interface MenuPriceVerification {
+  status: VerificationStatus;
+  imageUrl: string | null;
+  submissionVersion: number;
+  submittedAt: string | null;
+  decidedAt: string | null;
+  reasonCodeList: string[];
 }

@@ -34,6 +34,14 @@ it("renders server review-special positions between nickname and title, preservi
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
+      if (
+        new URL(url).pathname ===
+        "/api/v1/admins/time-sale-menus/price-verification-summary"
+      ) {
+        return Response.json({
+          data: { pendingCount: 2, oldestWaitingDays: 3 },
+        });
+      }
       expect(new URL(url).pathname).toBe("/api/v1/admins/time-sale-menus");
       return new Response(
         JSON.stringify({
@@ -87,6 +95,8 @@ it("renders server review-special positions between nickname and title, preservi
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
     });
+    expect(host.textContent).toContain("정가 확인 중 2건");
+    expect(host.textContent).toContain("가장 오래 기다린 건 3일째");
     const rows = Array.from(host.querySelectorAll(".grid"));
     expect(
       Array.from(rows[0].children)

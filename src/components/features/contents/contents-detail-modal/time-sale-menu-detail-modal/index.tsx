@@ -13,6 +13,8 @@ import {
   usePutTimeSaleMenuMutation,
   timeSaleMenusQueryKeys,
 } from "@/queries/timeSaleMenus";
+import { VerificationPanel } from "./verification-panel";
+import { verificationSummaryKey } from "@/queries/timeSaleMenus";
 import { ChevronRight } from "lucide-react";
 import { FormProvider, useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -80,6 +82,8 @@ interface TimeSaleMenuDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   timeSaleMenu: ITimeSaleMenu;
+  pendingQueue?: boolean;
+  onNext?: (current: ITimeSaleMenu, saved: boolean) => Promise<void>;
   onRefresh: () => void;
 }
 
@@ -88,6 +92,8 @@ export default function TimeSaleMenuDetailModal({
   onClose,
   timeSaleMenu,
   onRefresh,
+  pendingQueue,
+  onNext,
 }: TimeSaleMenuDetailModalProps) {
   const dialog = useDialog();
   const queryClient = useQueryClient();
@@ -98,6 +104,20 @@ export default function TimeSaleMenuDetailModal({
   const deleteMutation = useDeleteTimeSaleMenuMutation();
   const detail = detailQuery.data;
   const currentTimeSaleMenu = detail ?? timeSaleMenu;
+  const [tab, setTab] = React.useState<"edit" | "verify" | null>(null);
+  const activeTab =
+    tab ??
+    (currentTimeSaleMenu.priceVerification?.status === "PENDING"
+      ? "verify"
+      : "edit");
+  useEffect(() => {
+    if (detail)
+      setTab(
+        (current) =>
+          current ??
+          (detail.priceVerification?.status === "PENDING" ? "verify" : "edit"),
+      );
+  }, [detail]);
   const designerPhotosQuery = useGetUserDetailQuery(
     currentTimeSaleMenu.designerUserId,
     {
@@ -175,7 +195,11 @@ export default function TimeSaleMenuDetailModal({
     <Modal
       isOpen={isOpen}
       size="lg"
-      className="h-[calc(100dvh-32px)] max-h-[1040px]"
+      className={
+        activeTab === "verify"
+          ? "h-[calc(100dvh-48px)] max-h-[956px] w-[calc(100%-80px)] max-w-[1840px]"
+          : "h-[calc(100dvh-32px)] max-h-[1040px]"
+      }
       closable
       onClose={onClose}
       onClickOutside={onClose}
@@ -187,101 +211,143 @@ export default function TimeSaleMenuDetailModal({
       </ModalHeader>
 
       <ModalBody className="flex min-h-0 flex-col overflow-hidden">
-        <FormProvider {...form}>
-          <form
-            className="flex min-h-0 w-full flex-1 flex-col gap-6"
-            onSubmit={handleUpdate}
-            noValidate
-          >
-            <div className="flex min-h-0 w-full flex-1 flex-row gap-6 overflow-hidden">
-              <section className="flex min-h-0 w-[24%] flex-shrink-0 flex-col gap-4 overflow-y-auto">
-                <h3 className="typo-title-2-semibold text-foreground">
-                  유저 정보
-                </h3>
-                <TimeSaleMenuUserInfoPanel
-                  userInfo={currentTimeSaleMenu.userInfo}
-                />
-                <details open className="border-t pt-4">
-                  <summary className="cursor-pointer typo-title-2-semibold">
-                    운영 정보
-                  </summary>
-                  <TimeSaleMenuAdminInfoPanel
-                    timeSaleMenu={currentTimeSaleMenu}
+        <div className="flex gap-6 border-b">
+          {(["edit", "verify"] as const).map((value) => (
+            <button
+              key={value}
+              className={
+                activeTab === value
+                  ? "border-b-2 border-black py-3 font-semibold"
+                  : "py-3"
+              }
+              onClick={() => setTab(value)}
+            >
+              {value === "edit" ? "내용수정" : "정가인증"}
+            </button>
+          ))}
+        </div>
+        {activeTab === "verify" ? (
+          detail ? (
+            <VerificationPanel
+              key={`${detail.id}-${detail.priceVerification?.submissionVersion}-${detail.priceVerification?.status}`}
+              menu={detail}
+              onReload={() => detailQuery.refetch()}
+              onNext={() => onNext?.(detail, false) ?? Promise.resolve()}
+              onSaved={async () => {
+                await Promise.all([
+                  queryClient.invalidateQueries({
+                    queryKey: verificationSummaryKey,
+                  }),
+                  queryClient.invalidateQueries({
+                    queryKey: timeSaleMenusQueryKeys.lists,
+                  }),
+                  detailQuery.refetch(),
+                ]);
+                if (pendingQueue) await onNext?.(detail, true);
+              }}
+            />
+          ) : (
+            <Button variant="outline" onClick={() => detailQuery.refetch()}>
+              {detailQuery.isError ? "다시 시도" : "불러오는 중"}
+            </Button>
+          )
+        ) : (
+          <FormProvider {...form}>
+            <form
+              className="flex min-h-0 w-full flex-1 flex-col gap-6"
+              onSubmit={handleUpdate}
+              noValidate
+            >
+              <div className="flex min-h-0 w-full flex-1 flex-row gap-6 overflow-hidden">
+                <section className="flex min-h-0 w-[24%] flex-shrink-0 flex-col gap-4 overflow-y-auto">
+                  <h3 className="typo-title-2-semibold text-foreground">
+                    유저 정보
+                  </h3>
+                  <TimeSaleMenuUserInfoPanel
+                    userInfo={currentTimeSaleMenu.userInfo}
                   />
-                </details>
-              </section>
+                  <details open className="border-t pt-4">
+                    <summary className="cursor-pointer typo-title-2-semibold">
+                      운영 정보
+                    </summary>
+                    <TimeSaleMenuAdminInfoPanel
+                      timeSaleMenu={currentTimeSaleMenu}
+                    />
+                  </details>
+                </section>
 
-              <section className="flex min-h-0 w-[375px] shrink-0 flex-col gap-3">
-                <h3 className="flex-shrink-0 typo-title-2-semibold text-foreground">
-                  앱 미리보기
-                </h3>
-                <TimeSaleMenuAppPreview
-                  key={currentTimeSaleMenu.id}
-                  menu={currentTimeSaleMenu}
-                  photos={designerPhotosQuery.data?.userPhotos ?? []}
-                  photosLoading={designerPhotosQuery.isLoading}
-                  photosError={designerPhotosQuery.isError}
-                  onRetryPhotos={() => void designerPhotosQuery.refetch()}
-                />
-              </section>
+                <section className="flex min-h-0 w-[375px] shrink-0 flex-col gap-3">
+                  <h3 className="flex-shrink-0 typo-title-2-semibold text-foreground">
+                    앱 미리보기
+                  </h3>
+                  <TimeSaleMenuAppPreview
+                    key={currentTimeSaleMenu.id}
+                    menu={currentTimeSaleMenu}
+                    photos={designerPhotosQuery.data?.userPhotos ?? []}
+                    photosLoading={designerPhotosQuery.isLoading}
+                    photosError={designerPhotosQuery.isError}
+                    onRetryPhotos={() => void designerPhotosQuery.refetch()}
+                  />
+                </section>
 
-              <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-6">
-                <h3 className="flex-shrink-0 typo-title-2-semibold text-foreground">
-                  콘텐츠 수정
-                </h3>
-                <FormGroup>
-                  <CommonForm.Input<TimeSaleMenuForm>
-                    name="name"
-                    label="제목"
-                    placeholder="제목을 입력해주세요."
-                  />
-                  <CommonForm.Textarea<TimeSaleMenuForm>
-                    name="description"
-                    label="본문내용"
-                    placeholder="본문내용을 입력해주세요."
-                    rows={14}
-                    textareaClassName="min-h-[280px]"
-                  />
-                  <CommonForm.Textarea<TimeSaleMenuForm>
-                    name="naverReservationNotice"
-                    label="예약안내"
-                    placeholder="예약 안내를 입력해주세요."
-                    rows={5}
-                    textareaClassName="min-h-[100px]"
-                  />
-                  <CommonForm.Input<TimeSaleMenuForm>
-                    name="naverReservationUrl"
-                    label="링크"
-                    type="url"
-                    placeholder="https://"
-                  />
-                </FormGroup>
-              </section>
-            </div>
+                <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-6">
+                  <h3 className="flex-shrink-0 typo-title-2-semibold text-foreground">
+                    콘텐츠 수정
+                  </h3>
+                  <FormGroup>
+                    <CommonForm.Input<TimeSaleMenuForm>
+                      name="name"
+                      label="제목"
+                      placeholder="제목을 입력해주세요."
+                    />
+                    <CommonForm.Textarea<TimeSaleMenuForm>
+                      name="description"
+                      label="본문내용"
+                      placeholder="본문내용을 입력해주세요."
+                      rows={14}
+                      textareaClassName="min-h-[280px]"
+                    />
+                    <CommonForm.Textarea<TimeSaleMenuForm>
+                      name="naverReservationNotice"
+                      label="예약안내"
+                      placeholder="예약 안내를 입력해주세요."
+                      rows={5}
+                      textareaClassName="min-h-[100px]"
+                    />
+                    <CommonForm.Input<TimeSaleMenuForm>
+                      name="naverReservationUrl"
+                      label="링크"
+                      type="url"
+                      placeholder="https://"
+                    />
+                  </FormGroup>
+                </section>
+              </div>
 
-            <div className="w-full flex-shrink-0 border-t border-border pb-[10px] pt-[10px]">
-              <CommonFormButtonBox>
-                <Button
-                  type="submit"
-                  variant="default"
-                  size="submit-multi"
-                  disabled={putMutation.isPending || deleteMutation.isPending}
-                >
-                  수정
-                </Button>
-                <Button
-                  type="button"
-                  variant="negative"
-                  size="submit-multi"
-                  onClick={handleDelete}
-                  disabled={deleteMutation.isPending || putMutation.isPending}
-                >
-                  삭제
-                </Button>
-              </CommonFormButtonBox>
-            </div>
-          </form>
-        </FormProvider>
+              <div className="w-full flex-shrink-0 border-t border-border pb-[10px] pt-[10px]">
+                <CommonFormButtonBox>
+                  <Button
+                    type="submit"
+                    variant="default"
+                    size="submit-multi"
+                    disabled={putMutation.isPending || deleteMutation.isPending}
+                  >
+                    수정
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="negative"
+                    size="submit-multi"
+                    onClick={handleDelete}
+                    disabled={deleteMutation.isPending || putMutation.isPending}
+                  >
+                    삭제
+                  </Button>
+                </CommonFormButtonBox>
+              </div>
+            </form>
+          </FormProvider>
+        )}
       </ModalBody>
     </Modal>
   );

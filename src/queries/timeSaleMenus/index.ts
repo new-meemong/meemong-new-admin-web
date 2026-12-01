@@ -66,3 +66,14 @@ export const useDeleteTimeSaleMenuMutation = (
     mutationFn: (timeSaleMenuId) => timeSaleMenuAPI.delete(timeSaleMenuId),
     ...config,
   });
+
+export const verificationSummaryKey = [
+  "TIME_SALE_MENU_VERIFICATION_SUMMARY",
+] as const;
+export const useVerificationSummary = () =>
+  useQuery({
+    queryKey: verificationSummaryKey,
+    queryFn: timeSaleMenuAPI.getVerificationSummary,
+  });
+export const useVerificationDecision = () =>
+  useMutation({ mutationFn: timeSaleMenuAPI.decide });

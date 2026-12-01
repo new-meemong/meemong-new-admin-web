@@ -12,6 +12,8 @@ import CommonTable from "@/components/shared/common-table";
 import { DEFAULT_PAGINATION } from "@/components/shared/common-pagination/contants";
 import {
   ITimeSaleMenu,
+  verificationLabels,
+  VerificationStatus,
   TimeSaleMenuSearchType,
   TimeSaleMenuOrderBy,
   TimeSaleMenuTreatmentType,
@@ -22,6 +24,7 @@ import {
   SearchFormInput,
   SearchFormSelectBox,
 } from "@/components/shared/search-form";
+import { nextPendingMenu } from "@/queries/timeSaleMenus/pending-queue";
 import dynamic from "next/dynamic";
 import { LoaderCircle } from "lucide-react";
 
@@ -35,7 +38,10 @@ import {
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/utils/date";
 import { formatPrice } from "@/utils/price";
-import { useGetTimeSaleMenusQuery } from "@/queries/timeSaleMenus";
+import {
+  useVerificationSummary,
+  useGetTimeSaleMenusQuery,
+} from "@/queries/timeSaleMenus";
 import { useModal } from "@/components/shared/modal/useModal";
 
 const TimeSaleMenuDetailModal = dynamic(
@@ -61,6 +67,7 @@ const TimeSaleMenuDetailModal = dynamic(
 
 type TimeSaleMenuFilterParams = {
   searchType: TimeSaleMenuSearchType | "USER_ID";
+  verification: VerificationStatus | "ALL";
   searchKeyword: string;
   orderBy: TimeSaleMenuOrderBy;
   createdAtStartKST: string;
@@ -69,6 +76,7 @@ type TimeSaleMenuFilterParams = {
 };
 
 const DEFAULT_FILTER_PARAMS: TimeSaleMenuFilterParams = {
+  verification: "ALL",
   searchType: "NICKNAME",
   searchKeyword: "",
   orderBy: "latest",
@@ -170,6 +178,16 @@ const COLUMNS: ColumnDef<ITimeSaleMenu>[] = [
     enableSorting: false,
   },
   {
+    id: "priceVerification",
+    header: "정가 인증",
+    size: 100,
+    enableSorting: false,
+    cell: ({ row }) =>
+      row.original.priceVerification?.imageUrl
+        ? verificationLabels[row.original.priceVerification.status]
+        : "-",
+  },
+  {
     accessorKey: "originalPrice",
     header: "원가",
     cell: (info) => formatPrice(info.getValue() as number),
@@ -217,6 +235,31 @@ export default function TimeSaleMenuContent({
   const [page, setPage] = useState(DEFAULT_PAGINATION.page);
   const [size, setSize] = useState(DEFAULT_PAGINATION.size);
 
+  const summary = useVerificationSummary();
+  const [previous, setPrevious] = useState<{
+    filters: TimeSaleMenuFilterParams;
+    submitted: TimeSaleMenuFilterParams;
+    page: number;
+  } | null>(null);
+  const togglePending = () => {
+    if (previous) {
+      setFilters(previous.filters);
+      setSubmittedFilters(previous.submitted);
+      setPage(previous.page);
+      setPrevious(null);
+    } else {
+      setPrevious({ filters, submitted: submittedFilters, page });
+      const pending = {
+        ...DEFAULT_FILTER_PARAMS,
+        verification: "PENDING",
+        orderBy: "priceVerificationWaitingAsc",
+      } as const;
+      setFilters(pending);
+      setSubmittedFilters(pending);
+      setPage(1);
+    }
+    setFilterError("");
+  };
   const searchInputProps = useContentSearchInput(
     filters.searchType,
     filters.searchKeyword,
@@ -227,6 +270,10 @@ export default function TimeSaleMenuContent({
       submittedFilters.searchType,
       submittedSearchKeyword,
     ),
+    priceVerificationStatus:
+      submittedFilters.verification === "ALL"
+        ? undefined
+        : submittedFilters.verification,
     orderBy: submittedFilters.orderBy,
     createdAtStartKST: submittedFilters.createdAtStartKST,
     createdAtEndKST: submittedFilters.createdAtEndKST,
@@ -251,6 +298,7 @@ export default function TimeSaleMenuContent({
       searchKeyword: filters.searchKeyword.trim(),
     };
 
+    setPrevious(null);
     setFilters(nextFilters);
     setSubmittedFilters(nextFilters);
     setPage(DEFAULT_PAGINATION.page);
@@ -258,6 +306,7 @@ export default function TimeSaleMenuContent({
 
   const handleReset = useCallback(() => {
     setFilterError("");
+    setPrevious(null);
     setFilters(DEFAULT_FILTER_PARAMS);
     setSubmittedFilters(DEFAULT_FILTER_PARAMS);
     setPage(DEFAULT_PAGINATION.page);
@@ -303,6 +352,23 @@ export default function TimeSaleMenuContent({
         className,
       )}
     >
+      <div className="flex items-center gap-3 rounded-lg bg-[#eaf2ff] px-4 py-3">
+        <strong className="text-sm font-semibold text-[#1f2126]">
+          정가 확인 중 {summary.data?.pendingCount ?? "–"}건
+        </strong>
+        {summary.data?.oldestWaitingDays != null && (
+          <span className="text-[13px] text-[#6b7380]">
+            가장 오래 기다린 건 {summary.data.oldestWaitingDays}일째
+          </span>
+        )}
+        <Button
+          className="ml-auto h-[30px] rounded-md border-[#d1d6de] bg-white px-3 text-[13px] font-semibold text-[#4f388a]"
+          variant="outline"
+          onClick={togglePending}
+        >
+          {previous ? "전체 보기로 돌아가기" : "확인 중만 보기"}
+        </Button>
+      </div>
       <SearchForm
         onSubmit={handleSearch}
         onRefresh={handleReset}
@@ -321,6 +387,10 @@ export default function TimeSaleMenuContent({
               }))
             }
             options={[
+              {
+                value: "priceVerificationWaitingAsc",
+                label: "정가 확인 대기 오래된 순",
+              },
               { value: "latest", label: "최신순" },
               { value: "viewCountDesc", label: "조회수 높은 순" },
               {
@@ -365,6 +435,23 @@ export default function TimeSaleMenuContent({
               }
             />
           </label>
+          <SearchFormSelectBox<TimeSaleMenuFilterParams>
+            name="verification"
+            title="정가 인증"
+            value={filters.verification}
+            options={[
+              { value: "ALL", label: "전체" },
+              ...(["PENDING", "VERIFIED", "REJECTED"] as const).map(
+                (value) => ({ value, label: verificationLabels[value] }),
+              ),
+            ]}
+            onChange={({ value }) =>
+              setFilters((current) => ({
+                ...current,
+                verification: value as TimeSaleMenuFilterParams["verification"],
+              }))
+            }
+          />
         </div>
         <fieldset className="w-full">
           <legend className="mb-2 text-sm font-medium">
@@ -467,6 +554,24 @@ export default function TimeSaleMenuContent({
 
       {selectedTimeSaleMenu && (
         <TimeSaleMenuDetailModal
+          key={selectedTimeSaleMenu.id}
+          pendingQueue={Boolean(previous)}
+          onNext={async (current, saved) => {
+            const next = await nextPendingMenu(current, size, saved);
+            if (next.menu) {
+              if (previous) setPage(next.page);
+              setSelectedTimeSaleMenu(next.menu);
+            } else {
+              if (previous)
+                setPage(
+                  Math.min(
+                    page,
+                    Math.max(1, Math.ceil(next.totalCount / size)),
+                  ),
+                );
+              handleClose();
+            }
+          }}
           isOpen={modal.isOpen}
           onClose={handleClose}
           timeSaleMenu={selectedTimeSaleMenu}

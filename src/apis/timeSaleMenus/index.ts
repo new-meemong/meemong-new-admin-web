@@ -5,6 +5,9 @@ import {
 } from "@/apis/types";
 import {
   ITimeSaleMenu,
+  DecisionStatus,
+  MenuPriceVerification,
+  VerificationStatus,
   TimeSaleMenuSearchType,
   TimeSaleMenuOrderBy,
   TimeSaleMenuTreatmentType,
@@ -16,6 +19,7 @@ import { fetcher } from "@/apis/core";
 const BASE_URL = "/api/v1/admins/time-sale-menus";
 
 export type GetTimeSaleMenusRequest = {
+  priceVerificationStatus?: VerificationStatus;
   userId?: number;
   orderBy?: TimeSaleMenuOrderBy;
   createdAtStartKST?: string;
@@ -47,6 +51,7 @@ export type PutTimeSaleMenuResponse = {
 
 export const timeSaleMenuAPI = {
   getAll: async ({
+    priceVerificationStatus,
     userId,
     orderBy,
     createdAtStartKST,
@@ -64,6 +69,7 @@ export const timeSaleMenuAPI = {
         query: {
           ...(userId !== undefined && { userId }),
           orderBy,
+          priceVerificationStatus,
           createdAtStartKST: createdAtStartKST || undefined,
           createdAtEndKST: createdAtEndKST || undefined,
           "treatmentTypes[]": treatmentTypes,
@@ -79,6 +85,34 @@ export const timeSaleMenuAPI = {
     );
 
     return normalizePaginatedResponse(response);
+  },
+
+  getVerificationSummary: async () => {
+    const response = await fetcher<{
+      data: { pendingCount: number; oldestWaitingDays: number | null };
+    }>(`${BASE_URL}/price-verification-summary`);
+    return response.data;
+  },
+
+  decide: async ({
+    id,
+    status,
+    submissionVersion,
+    reasonCodeList,
+  }: {
+    id: number;
+    status: DecisionStatus;
+    submissionVersion: number;
+    reasonCodeList: string[];
+  }) => {
+    const response = await fetcher<{ data: MenuPriceVerification }>(
+      `${BASE_URL}/${id}/price-verification-decisions`,
+      {
+        method: "POST",
+        json: { status, submissionVersion, reasonCodeList },
+      },
+    );
+    return response.data;
   },
 
   getById: async (timeSaleMenuId: number): Promise<ITimeSaleMenu> => {
