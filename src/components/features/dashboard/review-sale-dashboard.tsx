@@ -1,6 +1,9 @@
 "use client";
 import type { DashboardDateRange, TimeSaleDay } from "@/apis/dashboards/types";
-import { useDashboardTimeSales } from "@/queries/dashboards";
+import {
+  useDashboardTimeSales,
+  useDashboardTimeSaleSummary,
+} from "@/queries/dashboards";
 import { ascending, formatNumber, groupValues, reasonRows } from "./statistics";
 import {
   Funnel,
@@ -38,12 +41,20 @@ export default function ReviewSaleDashboard({
   range: DashboardDateRange;
 }) {
   const query = useDashboardTimeSales(range);
+  const summaryQuery = useDashboardTimeSaleSummary(range);
+  const missed = summaryQuery.data?.data.missedRequestChat;
+  const payerRate = missed?.missedRequestDesignerCount
+    ? (
+        (missed.payingDesignerCount / missed.missedRequestDesignerCount) *
+        100
+      ).toFixed(1) + "%"
+    : "—";
   const days = ascending(query.data?.dataList ?? []);
   const latest = days.at(-1);
   const summary = saleSummary(days);
   return (
-    <QueryState query={query}>
-      <div className="dashboard-sections">
+    <div className="dashboard-sections">
+      <QueryState query={query}>
         <div className="dashboard-metrics three">
           <Metric
             label="활성 디자이너"
@@ -124,47 +135,101 @@ export default function ReviewSaleDashboard({
             ]}
           />
         </Panel>
-        <div className="dashboard-grid">
-          <Panel title="고객 거절 사유" description="예약하지 않은 이유">
-            <Ranking
-              rows={reasonRows(days.map((day) => day.model.rejectCounts))}
+      </QueryState>
+      <section
+        className="dashboard-sections missed-request-section"
+        aria-label="놓친요청"
+      >
+        <div className="dashboard-section-title missed-request-heading">
+          <h2>놓친요청</h2>
+          <span>
+            고객이 ‘예약을 진행하지 않았어요’를 고른 요청 · 디자이너 채팅 결제
+          </span>
+        </div>
+        <QueryState query={summaryQuery}>
+          {missed && (
+            <div className="dashboard-metrics three">
+              <Metric
+                label="놓친요청 받은 디자이너"
+                markerSrc="/dashboard/consultation-created.svg"
+                value={formatNumber(missed.missedRequestDesignerCount, "명")}
+                detail="놓친요청이 1건 이상 생긴 디자이너"
+              />
+              <Metric
+                label="결제한 디자이너"
+                markerSrc="/dashboard/consultation-answers.svg"
+                value={formatNumber(missed.payingDesignerCount, "명")}
+                detail={`놓친요청 받은 디자이너 대비 ${payerRate}`}
+              />
+              <Metric
+                label="사용 몽"
+                markerSrc="/dashboard/consultation-payment.svg"
+                value={formatNumber(missed.totalUsedMongAmount, "몽")}
+                detail={`놓친요청 채팅 결제 ${formatNumber(missed.paymentCount, "건")}`}
+              />
+            </div>
+          )}
+        </QueryState>
+        {query.isSuccess && (
+          <Panel
+            title="일별 결제 건수"
+            description="놓친요청 채팅 결제 · 결제일 기준"
+          >
+            <TrendChart
+              data={days.map((day) => ({
+                dateKST: day.dateKST,
+                paymentCount: day.designer.missedRequestChat?.paymentCount,
+              }))}
+              lines={[{ key: "paymentCount", label: "결제", color: "#007aff" }]}
+              unit="건"
             />
           </Panel>
+        )}
+      </section>
+      {query.isSuccess && (
+        <>
+          <div className="dashboard-grid">
+            <Panel title="고객 거절 사유" description="예약하지 않은 이유">
+              <Ranking
+                rows={reasonRows(days.map((day) => day.model.rejectCounts))}
+              />
+            </Panel>
+            <Panel
+              title="디자이너 거절 사유"
+              description="예약 요청을 거절한 이유"
+            >
+              <Ranking
+                rows={reasonRows(days.map((day) => day.designer.rejectCounts))}
+                color="#ff453a"
+              />
+            </Panel>
+          </div>
           <Panel
-            title="디자이너 거절 사유"
-            description="예약 요청을 거절한 이유"
+            title="고객 거절 · 직접 입력 사유"
+            description="‘기타 직접 입력’으로 남긴 사유"
           >
             <Ranking
-              rows={reasonRows(days.map((day) => day.designer.rejectCounts))}
-              color="#ff453a"
+              rows={groupValues(
+                days.flatMap((day) => day.model.rejectEtcTextList),
+                (text) => text,
+                () => 1,
+              )}
             />
           </Panel>
-        </div>
-        <Panel
-          title="고객 거절 · 직접 입력 사유"
-          description="‘기타 직접 입력’으로 남긴 사유"
-        >
-          <Ranking
-            rows={groupValues(
-              days.flatMap((day) => day.model.rejectEtcTextList),
-              (text) => text,
-              () => 1,
+          <p className="dashboard-note">
+            예약 완료는 고객의 예약 완료·다른 시간 예약 완료 응답 합계입니다.
+            수락·거절·취소는 서로 다른 발생 시점으로 집계됩니다. 예약 취소{" "}
+            {formatNumber(
+              days.reduce(
+                (sum, day) => sum + day.totals.reservationCancelCount,
+                0,
+              ),
+              "건",
             )}
-          />
-        </Panel>
-        <p className="dashboard-note">
-          예약 완료는 고객의 예약 완료·다른 시간 예약 완료 응답 합계입니다.
-          수락·거절·취소는 서로 다른 발생 시점으로 집계됩니다. 예약 취소{" "}
-          {formatNumber(
-            days.reduce(
-              (sum, day) => sum + day.totals.reservationCancelCount,
-              0,
-            ),
-            "건",
-          )}
-          .
-        </p>
-      </div>
-    </QueryState>
+            . 놓친요청 결제·실제 차감 몽은 결제일 기준입니다.
+          </p>
+        </>
+      )}
+    </div>
   );
 }

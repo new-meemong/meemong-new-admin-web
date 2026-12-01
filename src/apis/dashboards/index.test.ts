@@ -24,6 +24,10 @@ const fixtures: Record<string, unknown> = {
   "mong-statistics/totals": totals,
   "meemong-pass-statistics": passes,
   "time-sale-menu-statistics": sales,
+  "time-sale-menu-statistics/summary": {
+    meta: sales.meta,
+    data: { missedRequestChat: sales.dataList[0].designer.missedRequestChat },
+  },
   presets,
   "payment-statistics": payments,
   "v3-hair-consultation-statistics": hair,
@@ -34,17 +38,28 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.test");
   vi.stubGlobal(
     "fetch",
-    vi.fn(
-      async (url: string) =>
-        new Response(
-          JSON.stringify(
-            fixtures[
-              new URL(url).pathname.replace("/api/v1/un-auth/dashboards/", "")
-            ],
-          ),
-          { headers: { "content-type": "application/json" } },
+    vi.fn(async (url: string) => {
+      const { pathname, searchParams } = new URL(url);
+      if (
+        pathname.includes("/time-sale-menu-statistics") &&
+        (Array.from(searchParams.keys()).some(
+          (key) => !["startDateKST", "endDateKST"].includes(key),
+        ) ||
+          Array.from(searchParams.values()).some(
+            (date) => !/^\d{4}-\d{2}-\d{2}$/.test(date),
+          ))
+      ) {
+        return new Response("Invalid date query", { status: 400 });
+      }
+      return new Response(
+        JSON.stringify(
+          fixtures[
+            new URL(url).pathname.replace("/api/v1/un-auth/dashboards/", "")
+          ],
         ),
-    ),
+        { headers: { "content-type": "application/json" } },
+      );
+    }),
   );
 });
 afterEach(() => {
@@ -111,6 +126,7 @@ describe("dashboard server contracts", () => {
     ["mongTotals", "mong-statistics/totals"],
     ["passes", "meemong-pass-statistics"],
     ["timeSales", "time-sale-menu-statistics"],
+    ["timeSaleSummary", "time-sale-menu-statistics/summary"],
     ["payments", "payment-statistics"],
     ["hairConsultations", "v3-hair-consultation-statistics"],
     ["hairConsultationSummary", "v3-hair-consultation-statistics/summary"],

@@ -71,6 +71,12 @@ export const dashboardQueryOptions = {
       queryFn: ({ signal }) => dashboardAPI.timeSales(range, signal),
       staleTime: 60_000,
     }),
+  timeSaleSummary: (range: DashboardDateRange) =>
+    queryOptions({
+      queryKey: ["dashboard", "time-sale-summary", range],
+      queryFn: ({ signal }) => dashboardAPI.timeSaleSummary(range, signal),
+      staleTime: 60_000,
+    }),
   presets: () =>
     queryOptions({
       queryKey: ["dashboard", "presets"],
@@ -88,6 +94,8 @@ export const useDashboardPasses = (range: DashboardDateRange) =>
   useQuery(dashboardQueryOptions.passes(range));
 export const useDashboardTimeSales = (range: DashboardDateRange) =>
   useQuery(dashboardQueryOptions.timeSales(range));
+export const useDashboardTimeSaleSummary = (range: DashboardDateRange) =>
+  useQuery(dashboardQueryOptions.timeSaleSummary(range));
 export const useDashboardPresets = () =>
   useQuery(dashboardQueryOptions.presets());
 export const useDashboardLegacyMongDetails = () =>

@@ -67,6 +67,18 @@ beforeEach(() => {
     );
     client.setQueryData(dashboardQueryOptions.passes(dates).queryKey, passes);
     client.setQueryData(dashboardQueryOptions.timeSales(dates).queryKey, sales);
+    client.setQueryData(dashboardQueryOptions.timeSaleSummary(dates).queryKey, {
+      meta: { ...dates, timezone: "Asia/Seoul" },
+      data: {
+        missedRequestChat: {
+          missedRequestCount: 10,
+          missedRequestDesignerCount: 8,
+          payingDesignerCount: 3,
+          paymentCount: 6,
+          totalUsedMongAmount: 210,
+        },
+      },
+    });
     client.setQueryData(
       dashboardQueryOptions.payments(dates).queryKey,
       payments,
@@ -448,10 +460,52 @@ describe("dashboard page and query wiring", () => {
   });
   it("renders both review-sale roles and customer free-text responses", () => {
     const html = render(<ReviewSaleDashboard range={range} />);
+    expect(html).toMatch(
+      /성과 추이[\s\S]*<h2>놓친요청<\/h2>[\s\S]*일별 결제 건수[\s\S]*고객 거절 사유/,
+    );
     expect(html).toContain("128명");
     expect(html).toContain("542개");
     expect(html).toContain("가격이 부담돼요");
     expect(html).toContain("18건");
+    expect(html).toMatch(/놓친요청 받은 디자이너<\/div><strong>8명/);
+    expect(html).toMatch(/결제한 디자이너<\/div><strong>3명/);
+    expect(html).toContain("대비 37.5%");
+    expect(html).toContain("210몽");
+    expect(html).toContain("놓친요청 채팅 결제 6건");
+    expect(trendChart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [{ dateKST: sales.dataList[0].dateKST, paymentCount: 3 }],
+      }),
+      undefined,
+    );
+  });
+  it("keeps payments visible when no designer received a missed request in the period", () => {
+    client.setQueryData(dashboardQueryOptions.timeSaleSummary(range).queryKey, {
+      meta: { ...range, timezone: "Asia/Seoul" },
+      data: {
+        missedRequestChat: {
+          missedRequestCount: 0,
+          missedRequestDesignerCount: 0,
+          payingDesignerCount: 1,
+          paymentCount: 1,
+          totalUsedMongAmount: 35,
+        },
+      },
+    });
+    const html = render(<ReviewSaleDashboard range={range} />);
+    expect(html).toContain("놓친요청 받은 디자이너 대비 —");
+    expect(html).toContain("35몽");
+  });
+  it("keeps the daily payment chart when only the period summary fails", () => {
+    client
+      .getQueryCache()
+      .find({ queryKey: dashboardQueryOptions.timeSaleSummary(range).queryKey })
+      ?.setState({ status: "error", error: new Error("기간 요약 조회 실패") });
+    const html = render(<ReviewSaleDashboard range={range} />);
+    expect(html).toContain("기간 요약 조회 실패");
+    expect(html).toContain("다시 시도");
+    expect(html).toContain("일별 결제 건수");
+    expect(html).not.toContain("210몽");
   });
   it("renders hair consultation totals, cohort rates, and rating distribution", () => {
     const html = render(<HairConsultationDashboard range={range} />);
@@ -563,5 +617,7 @@ describe("dashboard page and query wiring", () => {
     expect(html).toContain("서버 조회 실패");
     expect(html).toContain("다시 시도");
     expect(html).not.toContain("0회");
+    expect(html).toContain("210몽");
+    expect(html).not.toContain("일별 결제 건수");
   });
 });

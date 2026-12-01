@@ -245,6 +245,26 @@
   gap: 16px;
   margin-top: 8px;
 }
+.missed-request-section {
+  line-height: normal;
+}
+.missed-request-section .dashboard-metric strong {
+  font-size: 20px;
+}
+.dashboard-section-title.missed-request-heading {
+  justify-content: flex-start;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.missed-request-heading h2 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+.missed-request-heading span {
+  color: #6e6e73;
+}
 .dashboard-price-list {
   padding: 12px 0;
   list-style: none;

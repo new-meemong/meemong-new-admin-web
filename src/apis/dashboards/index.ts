@@ -7,6 +7,7 @@ import type {
   MongTotalsDay,
   PassDay,
   TimeSaleDay,
+  TimeSaleSummary,
   UserStatistics,
   WithdrawalStatistics,
   LegacyMongDetailsResponse,
@@ -65,10 +66,25 @@ export const dashboardAPI = {
       range,
       signal,
     ),
-  timeSales: (range: DashboardDateRange, signal?: AbortSignal) =>
-    getStatistics<DailyStatistics<TimeSaleDay>>(
-      "time-sale-menu-statistics",
-      range,
-      signal,
+  timeSales: (
+    { startDateKST, endDateKST }: DashboardDateRange,
+    signal?: AbortSignal,
+  ) =>
+    fetcher<DailyStatistics<TimeSaleDay>>(
+      `${BASE_URL}/time-sale-menu-statistics`,
+      {
+        query: { startDateKST, endDateKST },
+        auth: false,
+        signal,
+      },
     ),
+  timeSaleSummary: (
+    { startDateKST, endDateKST }: DashboardDateRange,
+    signal?: AbortSignal,
+  ) =>
+    fetcher<TimeSaleSummary>(`${BASE_URL}/time-sale-menu-statistics/summary`, {
+      query: { startDateKST, endDateKST },
+      auth: false,
+      signal,
+    }),
 };

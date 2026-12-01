@@ -115,6 +115,17 @@ export type PassDay = {
   items: Record<string, PassItem>;
   totals: PaymentTotals;
 };
+type MissedRequestChat = {
+  paymentCount: number;
+  totalUsedMongAmount: number;
+  missedRequestCount: number;
+  missedRequestDesignerCount: number;
+  payingDesignerCount: number;
+};
+export type TimeSaleSummary = {
+  meta: DashboardMeta;
+  data: { missedRequestChat: MissedRequestChat };
+};
 export type TimeSaleDay = {
   dateKST: string;
   totals: {
@@ -133,6 +144,7 @@ export type TimeSaleDay = {
     rejectEtcTextList: string[];
   };
   designer: {
+    missedRequestChat: MissedRequestChat;
     totalReservationCount: number;
     acceptCount: number;
     rejectCount: number;
