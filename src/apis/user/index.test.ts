@@ -10,7 +10,7 @@ it("예약안내 검색에 브랜드·역할·차단 필터를 함께 전달한�
   vi.stubEnv("NEXT_PUBLIC_API_URL", "https://example.test");
   const fetchMock = vi.fn(
     async () =>
-      new Response(JSON.stringify({ data: { content: [], totalCount: 0 } }), {
+      new Response(JSON.stringify({ dataList: [], totalCount: 0, page: 1, size: 10 }), {
         headers: { "content-type": "application/json" },
       }),
   );
@@ -35,6 +35,28 @@ it("예약안내 검색에 브랜드·역할·차단 필터를 함께 전달한�
     page: "1",
     size: "10",
   });
+});
+
+it("매장명 일부로 조회하고 dataList의 매장명과 미등록 값을 보존한다", async () => {
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://example.test");
+  const dataList = [
+    { id: 1, companyName: "미몽 강남점" },
+    { id: 2, companyName: null },
+  ];
+  vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
+    const url = new URL(input);
+    expect(init.method ?? "GET").toBe("GET");
+    expect(url.pathname).toBe("/api/v1/admins/users");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      searchType: "STORE_NAME", searchKeyword: "미몽", page: "1", size: "10",
+    });
+    return Response.json({ dataList, totalCount: 2, page: 1, size: 10 });
+  });
+  const result = await userAPI.getAll({
+    searchType: "STORE_NAME", searchKeyword: "미몽", page: 1, size: 10,
+  });
+  expect(result.dataList).toEqual(dataList);
+  expect(result.totalCount).toBe(2);
 });
 
 it("회원 상세는 관리자 인증으로 역할별 객체를 변형 없이 전달한다", async () => {

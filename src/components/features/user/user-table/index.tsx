@@ -7,7 +7,7 @@ import CommonPagination, {
 import CommonTable, {
   CommonTableProps,
 } from "@/components/shared/common-table";
-import { IUser, UserRoleType } from "@/models/users";
+import { UserListItem, UserRoleType } from "@/models/users";
 import React, { useCallback, useState } from "react";
 
 import { DEFAULT_PAGINATION } from "@/components/shared/common-pagination/contants";
@@ -20,7 +20,7 @@ import { getUserRole } from "@/utils/user";
 import { useUsersContext } from "@/components/contexts/users-context";
 
 interface UserTableProps
-  extends Omit<CommonTableProps<IUser> & CommonPaginationProps, "columns"> {
+  extends Omit<CommonTableProps<UserListItem> & CommonPaginationProps, "columns"> {
   className?: string;
   onRefresh: () => void;
   showPagination?: boolean;
@@ -48,7 +48,7 @@ function UserTable({
   // 디자이너가 아닌 경우 (전체 또는 모델) 휴식중/추천모델 컬럼 표시
   const showModelColumns = selectedRole !== "2";
 
-  const columns: ColumnDef<IUser>[] = [
+  const columns: ColumnDef<UserListItem>[] = [
     {
       accessorKey: "id",
       header: "No",
@@ -80,6 +80,12 @@ function UserTable({
           {info.getValue() as string}
         </span>
       ),
+      enableSorting: false,
+    },
+    {
+      accessorKey: "companyName",
+      header: "매장명",
+      cell: ({ row }) => row.original.companyName ?? "-",
       enableSorting: false,
     },
     {
@@ -131,7 +137,7 @@ function UserTable({
           {
             accessorKey: "isBreakTime",
             header: "휴식중",
-            cell: (info: CellContext<IUser, boolean>) => {
+            cell: (info: CellContext<UserListItem, boolean>) => {
               const isBreakTime = info.getValue();
               return isBreakTime ? (
                 <span className={cn("text-primary")}>휴식중</span>
@@ -141,11 +147,11 @@ function UserTable({
             },
             size: 100,
             enableSorting: false,
-          } as ColumnDef<IUser>,
+          } as ColumnDef<UserListItem>,
           {
             accessorKey: "isRecommended",
             header: "추천모델",
-            cell: (info: CellContext<IUser, boolean>) => {
+            cell: (info: CellContext<UserListItem, boolean>) => {
               const isRecommended = info.getValue();
               return isRecommended ? (
                 <span className={cn("text-primary")}>추천</span>
@@ -155,7 +161,7 @@ function UserTable({
             },
             size: 100,
             enableSorting: false,
-          } as ColumnDef<IUser>,
+          } as ColumnDef<UserListItem>,
         ]
       : []),
     {
@@ -192,7 +198,7 @@ function UserTable({
     },
   ];
 
-  const handleClickRow = useCallback((row: Row<IUser>) => {
+  const handleClickRow = useCallback((row: Row<UserListItem>) => {
     setSelectedUserId(row.original?.id);
     setDetailOpen(true);
   }, []);
@@ -279,7 +285,7 @@ function UserTable({
           onClickRow={handleClickRow}
         />
       ) : (
-        <CommonTable<IUser>
+        <CommonTable<UserListItem>
           data={data || []}
           columns={columns}
           onClickRow={handleClickRow}

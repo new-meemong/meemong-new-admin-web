@@ -37,6 +37,7 @@ const USER_SEARCH_TYPE_OPTIONS: { value: UserSearchType; label: string }[] = [
   { value: "NAME_EQUALS", label: "닉네임(일치)" },
   { value: "PHONE", label: "전화번호" },
   { value: "PROFILE_DESCRIPTION", label: "프로필 소개" },
+  { value: "STORE_NAME", label: "매장명" },
   { value: "STORE_RESERVATION_NOTICE", label: "예약안내" }
 ];
 

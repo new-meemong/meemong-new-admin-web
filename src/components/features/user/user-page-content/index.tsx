@@ -68,7 +68,7 @@ function UserPageContent({ className }: UserPageContentProps) {
         }}
       />
       <UserTable
-        data={getUsersQuery.data?.content ?? []}
+        data={getUsersQuery.data?.dataList ?? []}
         totalCount={getUsersQuery.data?.totalCount ?? 0}
         currentPage={(methods.params.page as number) ?? DEFAULT_PAGINATION.page}
         pageSize={(methods.params.size as number) ?? DEFAULT_PAGINATION.size}

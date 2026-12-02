@@ -66,7 +66,7 @@ export default function BrandDesignerList({
       ) : (
         <>
           <CommonTable
-            data={query.data.content}
+            data={query.data.dataList}
             columns={columns}
             onClickRow={
               onSelectDesigner && !query.isPlaceholderData

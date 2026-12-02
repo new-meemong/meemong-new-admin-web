@@ -133,7 +133,7 @@ export default function SupportChatOutreachDialog({
           page: 1,
           size: RESULT_SIZE,
         });
-        const users = page.content.filter(
+        const users = page.dataList.filter(
           (user: IUser) => user.isWithdraw !== true,
         );
         const details = await Promise.allSettled(

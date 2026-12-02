@@ -63,7 +63,7 @@ it("회원 예약안내 선택과 검색어 변경을 첫 페이지 요청에 �
     vi.fn(async (url: string) => {
       requests.push(new URL(url));
       return new Response(
-        JSON.stringify({ data: { content: [], totalCount: 30 } }),
+        JSON.stringify({ dataList: [], totalCount: 30, page: 1, size: 10 }),
         { headers: { "content-type": "application/json" } },
       );
     }),
@@ -134,6 +134,16 @@ it("회원 예약안내 선택과 검색어 변경을 첫 페이지 요청에 �
       page: "1",
       role: "2",
       blockType: "1",
+    });
+    await select("searchType", "STORE_NAME");
+    await type("미몽");
+    expect(Object.fromEntries(requests.at(-1)!.searchParams)).toEqual({
+      searchType: "STORE_NAME",
+      searchKeyword: "미몽",
+      role: "2",
+      blockType: "1",
+      page: "1",
+      size: "10",
     });
     await type("");
     expect(requests.at(-1)!.searchParams.has("searchType")).toBe(false);

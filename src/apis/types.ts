@@ -35,7 +35,7 @@ function getPaginatedPayload<T>(
 
 export function normalizePaginatedResponse<T>(
   response: ServerPaginatedResponse<T>,
-): PaginatedResponse<T> {
+): PaginatedResponse<T> & { dataList: T[] } {
   const payload = getPaginatedPayload(response);
   const content = payload.dataList ?? payload.content ?? [];
 

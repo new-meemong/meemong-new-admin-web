@@ -2,13 +2,13 @@ import {
   IUser,
   IUserBlockInfo,
   IUserForm,
+  UserListItem,
   UserListRoleType,
   UserSearchType,
 } from "@/models/users";
 
 import { DEFAULT_PAGINATION } from "@/components/shared/common-pagination/contants";
 import {
-  PaginatedResponse,
   ServerPaginatedResponse,
   normalizePaginatedResponse,
 } from "@/apis/types";
@@ -25,7 +25,7 @@ export type GetUsersRequest = {
   page?: number;
   size?: number;
 };
-export type GetUsersResponse = PaginatedResponse<IUser>;
+export type GetUsersResponse = Awaited<ReturnType<typeof userAPI.getAll>>;
 
 export type GetUserDetailResponse = {
   data: IUserForm;
@@ -70,7 +70,7 @@ export const userAPI = {
     page = DEFAULT_PAGINATION.page,
     size = DEFAULT_PAGINATION.size,
   }: GetUsersRequest) => {
-    const response = await fetcher<ServerPaginatedResponse<IUser>>(BASE_URL, {
+    const response = await fetcher<ServerPaginatedResponse<UserListItem>>(BASE_URL, {
       query: {
         ...(role && { role }),
         ...(blockType && { blockType }),
