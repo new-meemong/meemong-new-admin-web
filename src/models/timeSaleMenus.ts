@@ -35,7 +35,8 @@ export type TimeSaleMenuSearchType =
   | "NAME"
   | "PHONE"
   | "TITLE"
-  | "CONTENT";
+  | "CONTENT"
+  | "NAVER_RESERVATION_NOTICE";
 
 export interface ITimeSaleMenuImage {
   id: number;

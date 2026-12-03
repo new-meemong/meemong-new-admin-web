@@ -107,6 +107,7 @@ const SEARCH_TYPE_OPTIONS: {
   { value: "PHONE", label: "연락처" },
   { value: "TITLE", label: "제목" },
   { value: "CONTENT", label: "내용" },
+  { value: "NAVER_RESERVATION_NOTICE", label: "예약안내" },
 ];
 
 const COLUMNS: ColumnDef<ITimeSaleMenu>[] = [

@@ -129,7 +129,7 @@ it("renders server review-special positions between nickname and title, preservi
   }
 });
 
-it("예약 수락일의 양쪽 경계와 등록일을 독립적으로 적용하고 해제한다", async () => {
+it("예약 수락일과 등록일을 독립적으로 적용·해제하고 예약 안내 검색과 조합한다", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -214,6 +214,34 @@ it("예약 수락일의 양쪽 경계와 등록일을 독립적으로 적용하�
       { ...base, ...end },
       base,
     ]);
+    const searchType = host.querySelector<HTMLSelectElement>(
+      'select[name="searchType"]',
+    )!;
+    const noticeOption = Array.from(searchType.options).find(
+      (option) => option.text === "예약안내",
+    )!;
+    await act(async () => {
+      searchType.value = noticeOption.value;
+      searchType.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const keyword = host.querySelector<HTMLInputElement>(
+      'input[name="searchKeyword"]',
+    )!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(keyword, "  방문 전 연락  ");
+      keyword.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await changeDate("예약 수락일 시작 (KST)", "2026-12-03");
+    await submit();
+    expect(requests.at(-1)).toEqual({
+      ...base,
+      ...start,
+      searchType: "NAVER_RESERVATION_NOTICE",
+      searchKeyword: "방문 전 연락",
+    });
   } finally {
     await act(async () => root.unmount());
     client.clear();
