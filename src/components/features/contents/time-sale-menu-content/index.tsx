@@ -72,8 +72,19 @@ type TimeSaleMenuFilterParams = {
   orderBy: TimeSaleMenuOrderBy;
   createdAtStartKST: string;
   createdAtEndKST: string;
+  reservationRequestAcceptedAtStartKST: string;
+  reservationRequestAcceptedAtEndKST: string;
   treatmentTypes: TimeSaleMenuTreatmentType[];
 };
+
+const DATE_RANGES = [
+  { label: "등록일", start: "createdAtStartKST", end: "createdAtEndKST" },
+  {
+    label: "예약 수락일",
+    start: "reservationRequestAcceptedAtStartKST",
+    end: "reservationRequestAcceptedAtEndKST",
+  },
+] as const;
 
 const DEFAULT_FILTER_PARAMS: TimeSaleMenuFilterParams = {
   verification: "ALL",
@@ -82,6 +93,8 @@ const DEFAULT_FILTER_PARAMS: TimeSaleMenuFilterParams = {
   orderBy: "latest",
   createdAtStartKST: "",
   createdAtEndKST: "",
+  reservationRequestAcceptedAtStartKST: "",
+  reservationRequestAcceptedAtEndKST: "",
   treatmentTypes: [],
 };
 
@@ -277,6 +290,10 @@ export default function TimeSaleMenuContent({
     orderBy: submittedFilters.orderBy,
     createdAtStartKST: submittedFilters.createdAtStartKST,
     createdAtEndKST: submittedFilters.createdAtEndKST,
+    reservationRequestAcceptedAtStartKST:
+      submittedFilters.reservationRequestAcceptedAtStartKST,
+    reservationRequestAcceptedAtEndKST:
+      submittedFilters.reservationRequestAcceptedAtEndKST,
     treatmentTypes: submittedFilters.treatmentTypes,
     page,
     size,
@@ -284,13 +301,11 @@ export default function TimeSaleMenuContent({
 
   const [filterError, setFilterError] = useState("");
   const handleSearch = useCallback(() => {
-    if (
-      filters.createdAtStartKST &&
-      filters.createdAtEndKST &&
-      filters.createdAtStartKST > filters.createdAtEndKST
-    ) {
-      setFilterError("등록일 종료일은 시작일 이후로 선택해주세요.");
-      return;
+    for (const { label, start, end } of DATE_RANGES) {
+      if (filters[start] && filters[end] && filters[start] > filters[end]) {
+        setFilterError(`${label} 종료일은 시작일 이후로 선택해주세요.`);
+        return;
+      }
     }
     setFilterError("");
     const nextFilters = {
@@ -404,37 +419,35 @@ export default function TimeSaleMenuContent({
               { value: "reservationRateDesc", label: "예약률 높은 순" },
             ]}
           />
-          <label className="text-sm">
-            등록일 시작 (KST)
-            <Input
-              type="date"
-              aria-label="등록일 시작 (KST)"
-              value={filters.createdAtStartKST}
-              max={filters.createdAtEndKST || "9999-12-31"}
-              onChange={(event) =>
-                setFilters((previous) => ({
-                  ...previous,
-                  createdAtStartKST: event.target.value,
-                }))
-              }
-            />
-          </label>
-          <label className="text-sm">
-            등록일 종료 (KST)
-            <Input
-              type="date"
-              aria-label="등록일 종료 (KST)"
-              value={filters.createdAtEndKST}
-              min={filters.createdAtStartKST || undefined}
-              max="9999-12-31"
-              onChange={(event) =>
-                setFilters((previous) => ({
-                  ...previous,
-                  createdAtEndKST: event.target.value,
-                }))
-              }
-            />
-          </label>
+          {DATE_RANGES.map(({ label, start, end }) => (
+            <React.Fragment key={start}>
+              <label className="text-sm">
+                {label} 시작 (KST)
+                <Input
+                  type="date"
+                  value={filters[start]}
+                  max={filters[end] || "9999-12-31"}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setFilters((previous) => ({ ...previous, [start]: value }));
+                  }}
+                />
+              </label>
+              <label className="text-sm">
+                {label} 종료 (KST)
+                <Input
+                  type="date"
+                  value={filters[end]}
+                  min={filters[start] || undefined}
+                  max="9999-12-31"
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setFilters((previous) => ({ ...previous, [end]: value }));
+                  }}
+                />
+              </label>
+            </React.Fragment>
+          ))}
           <SearchFormSelectBox<TimeSaleMenuFilterParams>
             name="verification"
             title="정가 인증"
@@ -502,7 +515,7 @@ export default function TimeSaleMenuContent({
         </p>
       )}
       <p className="text-sm text-muted-foreground">
-        조건을 선택한 후 검색 버튼을 누르면 적용됩니다.
+        조건을 선택한 후 검색 버튼을 누르면 적용됩니다. 조회수·요청수·수락수와 예약률은 누적 기준입니다.
       </p>
       {getTimeSaleMenusQuery.data && (
         <p role="status" className="min-h-5 text-sm text-muted-foreground">

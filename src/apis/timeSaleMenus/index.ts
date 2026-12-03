@@ -24,6 +24,8 @@ export type GetTimeSaleMenusRequest = {
   orderBy?: TimeSaleMenuOrderBy;
   createdAtStartKST?: string;
   createdAtEndKST?: string;
+  reservationRequestAcceptedAtStartKST?: string;
+  reservationRequestAcceptedAtEndKST?: string;
   treatmentTypes?: TimeSaleMenuTreatmentType[];
   searchType?: TimeSaleMenuSearchType;
   searchKeyword?: string;
@@ -56,6 +58,8 @@ export const timeSaleMenuAPI = {
     orderBy,
     createdAtStartKST,
     createdAtEndKST,
+    reservationRequestAcceptedAtStartKST,
+    reservationRequestAcceptedAtEndKST,
     treatmentTypes,
     searchType,
     searchKeyword,
@@ -72,6 +76,10 @@ export const timeSaleMenuAPI = {
           priceVerificationStatus,
           createdAtStartKST: createdAtStartKST || undefined,
           createdAtEndKST: createdAtEndKST || undefined,
+          reservationRequestAcceptedAtStartKST:
+            reservationRequestAcceptedAtStartKST || undefined,
+          reservationRequestAcceptedAtEndKST:
+            reservationRequestAcceptedAtEndKST || undefined,
           "treatmentTypes[]": treatmentTypes,
           ...(trimmedSearchKeyword &&
             searchType && {

@@ -128,3 +128,97 @@ it("renders server review-special positions between nickname and title, preservi
     vi.unstubAllEnvs();
   }
 });
+
+it("예약 수락일의 양쪽 경계와 등록일을 독립적으로 적용하고 해제한다", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://example.test");
+  const requests: Record<string, string>[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    const { pathname, searchParams } = new URL(url);
+    if (
+      pathname === "/api/v1/admins/time-sale-menus/price-verification-summary"
+    ) {
+      return Response.json({ data: { pendingCount: 0 } });
+    }
+    expect(pathname).toBe("/api/v1/admins/time-sale-menus");
+    requests.push(Object.fromEntries(searchParams));
+    return Response.json({
+      data: { dataList: [], totalCount: 0, page: 1, size: 15 },
+    });
+  });
+
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const changeDate = async (label: string, value: string) => {
+    const input = Array.from(host.querySelectorAll("label"))
+      .find((element) => element.textContent === label)
+      ?.querySelector("input");
+    if (!input) throw new Error(label);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, value);
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+  const submit = () =>
+    act(async () => {
+      host.querySelector("form")!.requestSubmit();
+    });
+  try {
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <TimeSaleMenuContent />
+        </QueryClientProvider>,
+      );
+    });
+    const base = { orderBy: "latest", page: "1", size: "15" };
+    const start = { reservationRequestAcceptedAtStartKST: "2026-12-03" };
+    const end = { reservationRequestAcceptedAtEndKST: "2026-12-03" };
+    expect(requests).toEqual([base]);
+    await changeDate("예약 수락일 시작 (KST)", "2026-12-03");
+    await changeDate("예약 수락일 종료 (KST)", "2026-12-02");
+    expect(host.querySelector("form")!.checkValidity()).toBe(false);
+    await submit();
+    expect(requests).toEqual([base]);
+    await changeDate("예약 수락일 종료 (KST)", "");
+    await submit();
+    await changeDate("예약 수락일 종료 (KST)", "2026-12-03");
+    await submit();
+    await changeDate("등록일 시작 (KST)", "2026-10-01");
+    await submit();
+    await changeDate("등록일 시작 (KST)", "");
+    await changeDate("예약 수락일 시작 (KST)", "");
+    await submit();
+    await changeDate("예약 수락일 종료 (KST)", "");
+    await submit();
+    expect(requests).toEqual([
+      base,
+      { ...base, ...start },
+      { ...base, ...start, ...end },
+      { ...base, ...start, ...end, createdAtStartKST: "2026-10-01" },
+      { ...base, ...end },
+      base,
+    ]);
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+    host.remove();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
