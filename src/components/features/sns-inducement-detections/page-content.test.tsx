@@ -95,6 +95,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.test");
   vi.spyOn(window, "confirm").mockReturnValue(true);
+  localStorage.clear();
   calls = [];
   preview = async () => json(response());
   vi.stubGlobal(
@@ -103,6 +104,34 @@ beforeEach(() => {
       const path = new URL(url).pathname;
       const body = init.body ? JSON.parse(String(init.body)) : {};
       calls.push({ path, body, method: init.method ?? "GET" });
+      if (path.endsWith("/withdrawal-history")) {
+        const query = new URL(url).searchParams;
+        const id = query.get("userId");
+        const name = query.get("displayName");
+        if (
+          (init.method !== undefined && init.method !== "GET") ||
+          query.size !== 1 ||
+          !(
+            (id && /^[0-9]{1,20}$/.test(id)) ||
+            (name?.trim() && name.length <= 255)
+          ) ||
+          init.body
+        ) {
+          return json({ error: { message: "invalid request" } }, 400);
+        }
+        if (id === "7") return json({ isTruncated: true, dataList: [] });
+        const matchedId = name === "다음계정" ? 7 : Number(id);
+        return json({
+          isTruncated: false,
+          dataList: [
+            { id: Number(id + "0"), joinedAt: "2030-01-01" },
+            {
+              id: matchedId,
+              joinedAt: matchedId === 5 ? "2026-12-01" : "2025-01-01",
+            },
+          ],
+        });
+      }
       if (
         path.endsWith("/preview") &&
         Object.keys(body).some(
@@ -415,4 +444,38 @@ it("shows the server's nested validation message when settings cannot be saved",
   expect(
     document.querySelector<HTMLTextAreaElement>("#detection-phrases")?.value,
   ).toBe("새 키워드");
+});
+
+it("orders accounts by exact join date or first discovery and remembers the selection", async () => {
+  const first = response(cursor, true);
+  const last = response(null, true);
+  last.dataList = [
+    { ...last.dataList[0], userId: 7, userDisplayName: "다음계정" },
+    ...last.dataList,
+  ];
+  const batches = [first, last];
+  preview = async () => json(batches.shift());
+  await mount();
+  await click("조사 시작");
+  const sort = () =>
+    host.querySelector<HTMLSelectElement>('select[aria-label="계정 정렬"]')!;
+  const accounts = () =>
+    Array.from(
+      host.querySelectorAll("span"),
+      (span) => span.textContent,
+    ).filter((text) => text === "#5" || text === "#7");
+  await vi.waitFor(async () => {
+    await settle();
+    expect(accounts()).toEqual(["#5", "#7"]);
+    expect(host.textContent).not.toContain("가입일 확인 중");
+  });
+  expect(sort().value).toBe("joined");
+  await act(async () => {
+    sort().value = "discovered";
+    sort().dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(accounts()).toEqual(["#7", "#5"]);
+  await act(async () => root.render(null));
+  await mount();
+  expect(sort().value).toBe("discovered");
 });

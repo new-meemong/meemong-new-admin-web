@@ -24,6 +24,7 @@ import { useDialog } from "@/components/shared/dialog/context";
 import { Button } from "@/components/ui/button";
 import CommonTable from "@/components/shared/common-table";
 import CommonPagination from "@/components/shared/common-pagination";
+import { useCandidateOrder } from "@/queries/snsInducementDetections/use-candidate-order";
 import ConditionsEditor from "./conditions-editor";
 import { useInvestigationLeaveGuard } from "./use-investigation-leave-guard";
 const ContentLinkedDetail = lazy(
@@ -107,6 +108,7 @@ export default function DetectionPageContent() {
       }),
     [investigation.candidates, search, category, phrase, rules.data],
   );
+  const ordering = useCandidateOrder(filtered);
   const selectedUser = investigation.candidates.find(
     (candidate) => candidate.userId === selected,
   );
@@ -432,6 +434,29 @@ export default function DetectionPageContent() {
             </option>
           ))}
         </select>
+        <select
+          aria-label="계정 정렬"
+          className="rounded-md border p-2 text-sm"
+          value={ordering.order}
+          onChange={(event) => {
+            ordering.selectOrder(
+              event.target.value === "discovered" ? "discovered" : "joined",
+            );
+            setPage(1);
+          }}
+        >
+          <option value="joined">최근 가입순</option>
+          <option value="discovered">새로 발견한 순</option>
+        </select>
+        {ordering.loading && <span role="status">가입일 확인 중…</span>}
+        {ordering.missing && (
+          <span className="text-sm text-muted-foreground">
+            가입일을 확인할 수 없는 계정은 마지막에 표시합니다.{" "}
+            <Button size="sm" variant="outline" onClick={ordering.retryMissing}>
+              다시 조회
+            </Button>
+          </span>
+        )}
         <span className="text-sm text-muted-foreground">
           {filtered.length}명
         </span>
@@ -441,7 +466,7 @@ export default function DetectionPageContent() {
           <div className="overflow-x-auto">
             <div className="min-w-[760px]">
               <CommonTable
-                data={filtered.slice(
+                data={ordering.sorted.slice(
                   (currentPage - 1) * size,
                   currentPage * size,
                 )}

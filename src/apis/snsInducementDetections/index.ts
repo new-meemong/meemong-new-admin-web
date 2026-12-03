@@ -60,3 +60,29 @@ export const snsInducementDetectionAPI = {
       signal,
     }),
 };
+
+export async function getCandidateJoinedAt(
+  userId: number,
+  displayName: string,
+  signal: AbortSignal,
+): Promise<number | null> {
+  const lookup = (query: { userId: number } | { displayName: string }) =>
+    fetcher<{
+      isTruncated: boolean;
+      dataList: { id: number; joinedAt: string | null }[];
+    }>("/api/v1/admins/users/withdrawal-history", { query, signal });
+  let result = await lookup({ userId });
+  // ID 검색도 부분 일치이므로 짧은 ID는 100건 제한 밖에 있을 수 있다.
+  let match = result.dataList.find((row) => row.id === userId);
+  if (
+    !match &&
+    result.isTruncated &&
+    displayName.trim() &&
+    displayName.length <= 255
+  ) {
+    result = await lookup({ displayName });
+    match = result.dataList.find((row) => row.id === userId);
+  }
+  const timestamp = Date.parse(match?.joinedAt ?? "");
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
