@@ -11,15 +11,12 @@ import { formatPrice } from "@/utils/price";
 import { toast } from "react-toastify";
 
 const reasons = [
-  ["MENU_OR_PRICE_NOT_VISIBLE", "캡처에서 메뉴 이름이나 가격이 보이지 않아요"],
-  ["PRICE_MISMATCH", "캡처의 가격과 미몽 정가가 달라요"],
-  ["NOT_NAVER_RESERVATION", "네이버 예약 화면 캡처가 아니에요"],
-  ["OWNERSHIP_UNCLEAR", "내 예약 메뉴인지 확인할 수 없어요"],
-  ["DIFFERENT_TREATMENT", "등록한 시술과 다른 메뉴예요"],
-  [
-    "NAVER_PRICE_CHANGED",
-    "네이버 가격이 미몽 정가와 달라졌어요 (인증 취소 전용)",
-  ],
+  ["MENU_OR_PRICE_NOT_VISIBLE", "메뉴 이름·가격이 안 보임"],
+  ["PRICE_MISMATCH", "가격 다름"],
+  ["NOT_NAVER_RESERVATION", "네이버 예약 화면 아님"],
+  ["OWNERSHIP_UNCLEAR", "본인 메뉴 확인 불가"],
+  ["DIFFERENT_TREATMENT", "다른 시술"],
+  ["NAVER_PRICE_CHANGED", "네이버 가격 바뀜"],
 ] as const;
 
 function httpUrl(value?: string | null) {
@@ -211,7 +208,7 @@ export function VerificationPanel({
           </fieldset>
           {(decision === "REJECTED" || decision === "CANCELED") && (
             <fieldset disabled={busy} className="my-5 space-y-2">
-              <legend>이유 · 1개 이상, 디자이너에게 그대로 보여요</legend>
+              <legend>이유 · 1개 이상</legend>
               {reasons
                 .filter(([code]) =>
                   decision === "CANCELED"

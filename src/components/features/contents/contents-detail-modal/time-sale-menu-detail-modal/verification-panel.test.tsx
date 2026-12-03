@@ -59,6 +59,15 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
     const reasons = host.querySelectorAll<HTMLInputElement>(
       'input[type="checkbox"]',
     );
+    expect(
+      Array.from(reasons, (input) => input.parentElement?.textContent?.trim()),
+    ).toEqual([
+      "메뉴 이름·가격이 안 보임",
+      "가격 다름",
+      "네이버 예약 화면 아님",
+      "본인 메뉴 확인 불가",
+      "다른 시술",
+    ]);
     await act(async () => reasons[1].click());
     await act(async () => reasons[0].click());
     await act(async () => save.click());
@@ -75,6 +84,34 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
     });
     expect(onReload).toHaveBeenCalledOnce();
     expect(onSaved).not.toHaveBeenCalled();
+
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <VerificationPanel
+            key="verified"
+            menu={{
+              ...menu,
+              priceVerification: {
+                ...menu.priceVerification!,
+                status: "VERIFIED",
+              },
+            }}
+            onReload={onReload}
+            onSaved={onSaved}
+            onNext={async () => {}}
+          />
+        </QueryClientProvider>,
+      ),
+    );
+    await act(async () =>
+      host.querySelector<HTMLInputElement>('input[type="radio"]')!.click(),
+    );
+    expect(
+      Array.from(host.querySelectorAll('input[type="checkbox"]'), (input) =>
+        input.parentElement?.textContent?.trim(),
+      ),
+    ).toEqual(["본인 메뉴 확인 불가", "다른 시술", "네이버 가격 바뀜"]);
   } finally {
     await act(async () => root.unmount());
     host.remove();
