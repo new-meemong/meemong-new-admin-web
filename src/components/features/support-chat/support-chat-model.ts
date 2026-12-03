@@ -79,6 +79,7 @@ export interface SupportChatMessage {
   imageUrl: string | null;
   videoUrl: string | null;
   operatorName: string | null;
+  deletedAt?: Date | null;
   createdAt: Date | null;
 }
 
@@ -172,6 +173,7 @@ export function parseMessage(
     imageUrl: str(data.image?.url),
     videoUrl: str(data.video?.url),
     operatorName: str(data.operatorName),
+    deletedAt: toDate(data.deletedAt),
     createdAt: toDate(data.createdAt),
   };
 }

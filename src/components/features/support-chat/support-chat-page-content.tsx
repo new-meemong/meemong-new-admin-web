@@ -937,6 +937,7 @@ function MessageBubble({
       <div className={cn("flex items-end gap-1.5", mine && "flex-row-reverse")}>
         {body}
         <span className="flex flex-col items-end whitespace-nowrap text-[11px] leading-[1.4] text-[#99a2ad]">
+          {message.deletedAt && <span>삭제됨</span>}
           {mine && !bot && read && <span className="text-[#0060cc]">읽음</span>}
           {time}
         </span>
