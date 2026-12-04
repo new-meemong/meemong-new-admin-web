@@ -1,14 +1,20 @@
 import { formatNumber } from "./statistics";
 
-export function ActivePassDetails({
+export function PassDetails({
+  title,
+  countLabel,
+  amountLabel,
   days,
   unit,
 }: {
+  title: string;
+  countLabel: string;
+  amountLabel: string;
   days: {
     dateKST: string;
     items: {
       days: number | null;
-      activePassCount: number;
+      count: number;
       amount: number | null;
     }[];
   }[];
@@ -16,15 +22,15 @@ export function ActivePassDetails({
 }) {
   return (
     <details>
-      <summary>일자별 활성 기간권 상세</summary>
+      <summary>{title}</summary>
       <div className="dashboard-table-wrap">
         <table className="dashboard-table">
           <thead>
             <tr>
               <th>날짜</th>
               <th>이용 기간</th>
-              <th>활성 패스</th>
-              <th>활성 패스 결제액</th>
+              <th>{countLabel}</th>
+              <th>{amountLabel}</th>
             </tr>
           </thead>
           <tbody>
@@ -36,7 +42,7 @@ export function ActivePassDetails({
                       <td>
                         {item.days === null ? "미확인" : `${item.days}일`}
                       </td>
-                      <td>{formatNumber(item.activePassCount, "건")}</td>
+                      <td>{formatNumber(item.count, "건")}</td>
                       <td>
                         {item.amount === null
                           ? "미확인"

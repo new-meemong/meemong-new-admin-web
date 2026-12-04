@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import GrowthPassTrend from "./growth-pass-trend";
-import { ActivePassDetails } from "./active-pass-details";
+import { PassDetails } from "./pass-details";
 import { KrwPaymentSection } from "./krw-payment-sections";
 import type {
   DashboardDateRange,
@@ -259,6 +259,7 @@ function PassPayments({ range }: { range: DashboardDateRange }) {
           )}
         />
         <TrendChart
+          selectableLines
           data={days.map((day) => ({
             dateKST: day.dateKST,
             purchases: day.totals.purchaseCount,
@@ -269,12 +270,16 @@ function PassPayments({ range }: { range: DashboardDateRange }) {
             { key: "activeUsers", label: "활성 이용자(명)", color: "#1d1d1f" },
           ]}
         />
-        <ActivePassDetails
+        <PassDetails
+          title="일자별 활성 기간권 상세"
+          countLabel="활성 패스"
+          amountLabel="활성 패스 결제액"
           unit="원"
           days={days.map((day) => ({
             dateKST: day.dateKST,
             items: day.activeItemList.map((item) => ({
-              ...item,
+              days: item.days,
+              count: item.activePassCount,
               amount: item.totalPaymentAmountKRW,
             })),
           }))}

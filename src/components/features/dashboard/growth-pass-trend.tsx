@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useDashboardGrowthPasses } from "@/queries/dashboards";
 import type { DashboardDateRange } from "@/apis/dashboards/types";
-import { ActivePassDetails } from "./active-pass-details";
+import { PassDetails } from "./pass-details";
 import { ascending, formatNumber, sumKnown } from "./statistics";
 import { Panel, QueryState, Segments, TrendChart } from "./dashboard-widgets";
 
@@ -65,11 +65,12 @@ export default function GrowthPassTrend({
     >
       <QueryState query={query}>
         <TrendChart
+          selectableLines
           height={340}
           data={series}
           lines={[
             { key: "activeUsers", label: "활성 이용자(명)", color: "#1d1d1f" },
-            { key: "purchases", label: "구매(건)", color: "#008080" },
+            { key: "purchases", label: "오늘구매수", color: "#008080" },
             ...durations.map((duration, index) => ({
               key: `days${duration}`,
               label:
@@ -85,15 +86,19 @@ export default function GrowthPassTrend({
             : formatNumber(purchaseAmount, "몽")}
         </p>
         <p className="dashboard-note">
-          활성 이용자는 중복을 제외한 인원이며, 이용 기간별 건수는 활성 패스
-          수입니다.
+          활성 이용자는 중복을 제외한 인원입니다. 그래프의 기간권별 선은 해당
+          날짜에 활성인 패스 수를, 아래 표는 그날 구매한 패스 수를 보여줍니다.
         </p>
-        <ActivePassDetails
+        <PassDetails
+          title="일자별 성장패스 구매 내역"
+          countLabel="구매 수"
+          amountLabel="구매 결제액"
           unit="몽"
           days={visible.map((day) => ({
             dateKST: day.dateKST,
-            items: day.activeItemList.map((item) => ({
-              ...item,
+            items: day.purchasedItemList.map((item) => ({
+              days: item.days,
+              count: item.purchaseCount,
               amount: item.totalPaymentMongAmount,
             })),
           }))}

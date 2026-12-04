@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -175,6 +175,7 @@ export function TrendChart({
   height = 280,
   splitByMonth = false,
   preserveSeriesOrder = false,
+  selectableLines = false,
   unit = "",
 }: {
   data: object[];
@@ -182,21 +183,36 @@ export function TrendChart({
   height?: number;
   splitByMonth?: boolean;
   preserveSeriesOrder?: boolean;
+  selectableLines?: boolean;
   unit?: string;
 }) {
+  const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(() => new Set());
+  const visibleLines = selectableLines
+    ? lines.filter((line) => !hiddenKeys.has(line.key))
+    : lines;
+  const toggleLine = (key: string) => {
+    setHiddenKeys((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
   const datedData = data as { dateKST: string; [key: string]: unknown }[];
   const months = splitByMonth
     ? [...new Set(datedData.map((day) => day.dateKST.slice(0, 7)))]
     : [];
   const plottedLines = splitByMonth
-    ? months.flatMap((month) => lines.map((line) => ({ ...line, month })))
-    : lines.map((line) => ({ ...line, month: undefined }));
+    ? months.flatMap((month) =>
+        visibleLines.map((line) => ({ ...line, month })),
+      )
+    : visibleLines.map((line) => ({ ...line, month: undefined }));
   if (!data.length)
     return <div className="dashboard-state">조회된 데이터가 없습니다.</div>;
-  return (
+  const chart = (
     <div
       style={{ height }}
-      aria-label={lines.map((line) => line.label).join(" · ")}
+      aria-label={visibleLines.map((line) => line.label).join(" · ")}
     >
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
@@ -224,7 +240,7 @@ export function TrendChart({
             width={48}
             fontSize={11}
           />
-          {lines.some((line) => line.right) && (
+          {visibleLines.some((line) => line.right) && (
             <YAxis
               yAxisId="right"
               orientation="right"
@@ -241,25 +257,27 @@ export function TrendChart({
             }
             contentStyle={{ borderRadius: 12, border: "1px solid #eee" }}
           />
-          <Legend
-            align="left"
-            iconType="plainline"
-            wrapperStyle={{ fontSize: 12, paddingTop: 16 }}
-            content={
-              splitByMonth || preserveSeriesOrder
-                ? () => (
-                    <ul className="dashboard-chart-legend">
-                      {lines.map((line) => (
-                        <li key={line.key}>
-                          <i style={{ background: line.color }} />
-                          {line.label}
-                        </li>
-                      ))}
-                    </ul>
-                  )
-                : undefined
-            }
-          />
+          {!selectableLines && (
+            <Legend
+              align="left"
+              iconType="plainline"
+              wrapperStyle={{ fontSize: 12, paddingTop: 16 }}
+              content={
+                splitByMonth || preserveSeriesOrder
+                  ? () => (
+                      <ul className="dashboard-chart-legend">
+                        {lines.map((line) => (
+                          <li key={line.key}>
+                            <i style={{ background: line.color }} />
+                            {line.label}
+                          </li>
+                        ))}
+                      </ul>
+                    )
+                  : undefined
+              }
+            />
+          )}
           {splitByMonth &&
             datedData
               .filter((day) => day.dateKST.endsWith("-01"))
@@ -308,6 +326,58 @@ export function TrendChart({
         </LineChart>
       </ResponsiveContainer>
     </div>
+  );
+  return (
+    <>
+      {visibleLines.length === 0 && selectableLines ? (
+        <div className="dashboard-state" style={{ height }}>
+          표시할 항목을 선택해 주세요.
+        </div>
+      ) : (
+        chart
+      )}
+      {selectableLines && (
+        <fieldset className="flex flex-wrap gap-x-4 gap-y-2 py-2 text-xs">
+          <legend className="sr-only">그래프 표시 항목</legend>
+          <div className="flex gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={visibleLines.length === lines.length}
+              onClick={() => setHiddenKeys(new Set())}
+            >
+              전체선택
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={visibleLines.length === 0}
+              onClick={() =>
+                setHiddenKeys(new Set(lines.map((line) => line.key)))
+              }
+            >
+              전체 해제
+            </Button>
+          </div>
+          {lines.map((line) => (
+            <label
+              key={line.key}
+              className="inline-flex cursor-pointer items-center gap-1.5"
+            >
+              <input
+                type="checkbox"
+                checked={!hiddenKeys.has(line.key)}
+                onChange={() => toggleLine(line.key)}
+                style={{ accentColor: line.color }}
+              />
+              {line.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </>
   );
 }
 export function DistributionChart({

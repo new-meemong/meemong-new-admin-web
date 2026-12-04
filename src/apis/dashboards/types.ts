@@ -117,6 +117,11 @@ export type GrowthPassDay = {
   activeItemList: (ActivePassItem & {
     totalPaymentMongAmount: number | null;
   })[];
+  purchasedItemList: {
+    days: number;
+    purchaseCount: number;
+    totalPaymentMongAmount: number | null;
+  }[];
   totals: { purchaseCount: number; totalPaymentMongAmount: number | null };
 };
 export type PassDay = {

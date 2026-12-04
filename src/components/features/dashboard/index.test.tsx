@@ -16,6 +16,7 @@ import hairSummaryFixture from "@/apis/dashboards/__fixtures__/v3-hair-consultat
 import usersFixture from "@/apis/dashboards/__fixtures__/user-statistics.json";
 import withdrawals from "@/apis/dashboards/__fixtures__/withdrawal-statistics.json";
 import mongFixture from "@/apis/dashboards/__fixtures__/mong-statistics.json";
+import growthFixture from "@/apis/dashboards/__fixtures__/growth-pass-statistics.json";
 import passesFixture from "@/apis/dashboards/__fixtures__/meemong-pass-statistics.json";
 import sales from "@/apis/dashboards/__fixtures__/time-sale-menu-statistics.json";
 import presetsFixture from "@/apis/dashboards/__fixtures__/presets.json";
@@ -118,6 +119,7 @@ beforeEach(() => {
         activeItemList: [
           { days: 90, activePassCount: 3, totalPaymentMongAmount: 0 },
         ],
+        purchasedItemList: [],
         totals: { purchaseCount: 0, totalPaymentMongAmount: 0 },
       },
     ],
@@ -332,13 +334,28 @@ describe("dashboard page and query wiring", () => {
     expect(html).toContain("다시 시도");
     expect(trendChart).not.toHaveBeenCalled();
   });
+  it("shows the purchased duration, count and total price in the growth pass details", () => {
+    const dates = {
+      startDateKST: growthFixture.meta.startDateKST,
+      endDateKST: growthFixture.meta.endDateKST,
+    };
+    client.setQueryData(
+      dashboardQueryOptions.growthPasses(dates).queryKey,
+      growthFixture,
+    );
+    const html = render(<PaymentDashboard range={dates} role="designer" />);
+    expect(html).toContain("<td>150일</td><td>2건</td><td>8,500몽</td>");
+  });
   it("plots active long passes even with zero purchases during the selected range", () => {
     const html = render(<PaymentDashboard range={range} role="all" />);
     expect(html).toContain("2026-09-10 활성 이용자 2명");
-    expect(html).toContain("<td>90일</td><td>3건</td><td>0몽</td>");
+    expect(html).toContain("일자별 성장패스 구매 내역");
+    expect(html).toContain("<td>—</td><td>0건</td><td>0몽</td>");
+    expect(html).not.toContain("<td>90일</td><td>3건</td><td>0몽</td>");
     expect(html).toContain("<td>90일</td><td>4건</td><td>미확인</td>");
     expect(trendChart).toHaveBeenCalledWith(
       expect.objectContaining({
+        selectableLines: true,
         data: [
           {
             dateKST: range.endDateKST,
@@ -347,6 +364,13 @@ describe("dashboard page and query wiring", () => {
             days90: 3,
           },
         ],
+      }),
+      undefined,
+    );
+    expect(trendChart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectableLines: true,
+        data: [{ dateKST: range.endDateKST, purchases: 2, activeUsers: 4 }],
       }),
       undefined,
     );
