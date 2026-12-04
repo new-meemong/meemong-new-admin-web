@@ -40,12 +40,6 @@ vi.mock("@/components/shared/select-box", () => ({
     </select>
   ),
 }));
-vi.mock("@/components/features/contents/contents-table", () => ({
-  default: ({ onPageChange }: { onPageChange: (page: number) => void }) => (
-    <button onClick={() => onPageChange(2)}>다음 페이지</button>
-  ),
-}));
-vi.mock("@/components/shared/common-table", () => ({ default: () => null }));
 vi.mock("@/components/shared/common-pagination", () => ({
   default: ({ onPageChange }: { onPageChange: (page: number) => void }) => (
     <button onClick={() => onPageChange(2)}>다음 페이지</button>
@@ -94,11 +88,60 @@ it.each([
         expect(new Headers(init.headers).get("Authorization")).toBe(
           "test-admin",
         );
-        requests.push(new URL(url));
+        const request = new URL(url);
+        requests.push(request);
+        let dataList: Record<string, unknown>[] = [];
+        if (endpoint === "thunder-announcements") {
+          const params = request.searchParams;
+          expect(
+            [...params.keys()].every((key) =>
+              [
+                "type",
+                "page",
+                "size",
+                "userId",
+                "searchType",
+                "searchKeyword",
+                "role",
+                "includePremiumUpgrades",
+              ].includes(key),
+            ),
+          ).toBe(true);
+          expect(params.get("type")).toBe(tabId === "0" ? "NORMAL" : "PREMIUM");
+          expect(params.get("includePremiumUpgrades")).toBe(
+            tabId === "0" ? "true" : null,
+          );
+          dataList = [
+            {
+              id: 1,
+              title: "전환된 공고",
+              chatCount: 7,
+              isPremium: 1,
+              isUpgradedToPremium: true,
+              premiumUpgradedAt: null,
+            },
+            {
+              id: 2,
+              title: "새 공고",
+              chatCount: 0,
+              isPremium: tabId === "0" ? 0 : 1,
+              isUpgradedToPremium: false,
+              premiumUpgradedAt: null,
+            },
+            {
+              id: 3,
+              title: "전환 이력 공고",
+              chatCount: 2,
+              isPremium: tabId === "0" ? 0 : 2,
+              isUpgradedToPremium: true,
+              premiumUpgradedAt: "2026-12-04T02:30:00Z",
+            },
+          ];
+        }
         return new Response(
           JSON.stringify({
             content: [],
-            dataList: [],
+            dataList,
             totalCount: 30,
             dataCount: 10,
             __nextCursor: "next",
@@ -164,6 +207,19 @@ it.each([
       await settle();
       expect(last().searchParams.has("userId")).toBe(false);
       expect(host.querySelector('input[name="userId"]')).toBeNull();
+      if (endpoint === "thunder-announcements") {
+        const table = host.querySelector(".contents-table-wrapper")!;
+        const rows = [...table.querySelectorAll(".grid")];
+        const headers = [...rows[0].children].map((cell) => cell.textContent);
+        const count = headers.indexOf("받은 채팅 수");
+        expect(rows[1].children[count]?.textContent).toBe("7");
+        expect(rows[2].children[count]?.textContent).toBe("0");
+        expect(headers).not.toContain("게시물 유형");
+        const title = headers.indexOf("제목");
+        expect(
+          rows.slice(1).map((row) => row.children[title].textContent),
+        ).toEqual(["전환된 공고일반 → 프리미엄", "새 공고", "전환 이력 공고"]);
+      }
       await selectSearchType("USER_ID");
       await type("searchKeyword", "42");
       await click("검색");

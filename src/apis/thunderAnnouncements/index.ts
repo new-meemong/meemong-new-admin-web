@@ -89,6 +89,7 @@ export const thunderAnnouncementAPI = {
         ...(userId !== undefined && { userId }),
         ...(role && { role }),
         ...(type && { type }),
+        ...(type === "NORMAL" && { includePremiumUpgrades: "true" }),
         ...(searchKeyword && searchType && { searchKeyword, searchType }),
         page,
         size,

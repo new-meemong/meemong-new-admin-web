@@ -52,6 +52,9 @@ export interface IThunderAnnouncement {
   id: number;
   title: string;
   isPremium: number;
+  chatCount: number;
+  isUpgradedToPremium: boolean;
+  premiumUpgradedAt: string | null;
   description: string;
   createdAt: string;
   deletedAt: string | null;

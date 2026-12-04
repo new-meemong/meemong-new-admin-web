@@ -69,7 +69,8 @@ function ContentsTable({
 
     switch (category) {
       case "0":
-        return [
+      case "1": {
+        const columns: ColumnDef<IContents>[] = [
           ...baseColumns,
           {
             accessorKey: "userInfo.role",
@@ -84,15 +85,35 @@ function ContentsTable({
           {
             accessorKey: "title",
             header: "제목",
-            cell: (info) => (
-              <span
-                className={cn(
-                  "cursor-pointer text-secondary-foreground hover:underline",
-                )}
-              >
-                {info.getValue() as string}
-              </span>
-            ),
+            cell: ({ row }) => {
+              const post = row.original;
+              return (
+                <>
+                  <span className="cursor-pointer text-secondary-foreground hover:underline">
+                    {post.title}
+                  </span>
+                  {post.isUpgradedToPremium && post.isPremium === 1 && (
+                    <div
+                      className="text-muted-foreground"
+                      title={
+                        post.premiumUpgradedAt
+                          ? formatDate(post.premiumUpgradedAt)
+                          : undefined
+                      }
+                    >
+                      일반 → 프리미엄
+                    </div>
+                  )}
+                </>
+              );
+            },
+            enableSorting: false,
+          },
+          {
+            accessorKey: "chatCount",
+            header: "받은 채팅 수",
+            cell: ({ row }) => row.original.chatCount ?? "-",
+            size: 110,
             enableSorting: false,
           },
           {
@@ -111,9 +132,9 @@ function ContentsTable({
             enableSorting: false,
           },
         ];
-      case "1":
+        if (category === "0") return columns;
         return [
-          ...getColumnsByCategory("0"),
+          ...columns,
           {
             accessorKey: "isPremium",
             header: "승인여부",
@@ -134,6 +155,7 @@ function ContentsTable({
             enableSorting: false,
           },
         ];
+      }
       case "2":
         return [
           ...baseColumns,
@@ -295,7 +317,7 @@ function ContentsTable({
               isOpen={modal.isOpen}
               onClose={modal.close}
               contents={selectedContents}
-              categoryId={tabId as ContentsCategoryType}
+              categoryId={selectedContents.isPremium === 0 ? "0" : "1"}
               onRefresh={onRefresh}
             />
           )}
