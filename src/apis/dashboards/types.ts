@@ -110,7 +110,18 @@ export type PassItem = PaymentTotals & {
   duration: number | null;
   paymentAmountKRW: number | null;
 };
+type ActivePassItem = { days: number | null; activePassCount: number };
+export type GrowthPassDay = {
+  dateKST: string;
+  activeUserCount: number;
+  activeItemList: (ActivePassItem & {
+    totalPaymentMongAmount: number | null;
+  })[];
+  totals: { purchaseCount: number; totalPaymentMongAmount: number | null };
+};
 export type PassDay = {
+  activeUserCount: number;
+  activeItemList: (ActivePassItem & { totalPaymentAmountKRW: number | null })[];
   dateKST: string;
   items: Record<string, PassItem>;
   totals: PaymentTotals;
@@ -175,27 +186,6 @@ export type DashboardPresets = {
     mongConsumePresets: (Preset & { type: string; subType: string })[];
     growthPassPresets: (Preset & { amountDays: number; platform: string })[];
   };
-};
-
-/** 기존 상세 통계는 날짜·시간 문자열과 종료 시각 미포함 범위를 반환합니다. */
-export type LegacyMongDetailsResponse = {
-  meta: { startDateKST: string; endDateKST: string };
-  dataCount: number;
-  dataList: {
-    dateKST: string;
-    chargeCount: number;
-    chargeTotalMong: number;
-    chargeCountByType: Record<string, number>;
-    chargeMongByType: Record<string, number>;
-    rewardCount: number;
-    rewardTotalMong: number;
-    rewardCountByType: Record<string, number>;
-    rewardMongByType: Record<string, number>;
-    usedCount: number;
-    usedTotalMong: number;
-    usedCountByType: Record<string, number>;
-    usedMongByType: Record<string, number>;
-  }[];
 };
 
 /** 원화 결제 통계의 금액·건수·환불 필드입니다. 확인 불가 금액은 null입니다. */

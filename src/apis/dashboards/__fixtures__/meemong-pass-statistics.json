@@ -36,7 +36,15 @@
         "refundedPaymentAmountKRW": 9900,
         "knownTotalPaymentAmountKRW": 19800,
         "unknownTotalPaymentCount": 0
-      }
+      },
+      "activeUserCount": 4,
+      "activeItemList": [
+        {
+          "days": 90,
+          "activePassCount": 4,
+          "totalPaymentAmountKRW": null
+        }
+      ]
     }
   ]
 }

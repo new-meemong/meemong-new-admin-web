@@ -10,7 +10,7 @@ import type {
   TimeSaleSummary,
   UserStatistics,
   WithdrawalStatistics,
-  LegacyMongDetailsResponse,
+  GrowthPassDay,
   PaymentStatistics,
   V3HairConsultationStatistics,
   V3HairConsultationSummary,
@@ -25,11 +25,6 @@ const getStatistics = <T>(
 ) => fetcher<T>(`${BASE_URL}/${endpoint}`, { query: { ...range }, signal });
 
 export const dashboardAPI = {
-  legacyMongDetails: (signal?: AbortSignal) =>
-    fetcher<LegacyMongDetailsResponse>(
-      "/api/v1/un-auth/mong-statistics/details",
-      { signal },
-    ),
   presets: (signal?: AbortSignal) =>
     fetcher<DashboardPresets>(`${BASE_URL}/presets`, { signal }),
   users: (range: DashboardDateRange, signal?: AbortSignal) =>
@@ -60,12 +55,27 @@ export const dashboardAPI = {
       `${BASE_URL}/v3-hair-consultation-statistics/summary`,
       { query: { ...filters }, auth: false, signal },
     ),
-  passes: (range: DashboardDateRange, signal?: AbortSignal) =>
-    getStatistics<DailyStatistics<PassDay>>(
-      "meemong-pass-statistics",
-      range,
-      signal,
+  growthPasses: (
+    { startDateKST, endDateKST }: DashboardDateRange,
+    signal?: AbortSignal,
+  ) =>
+    fetcher<DailyStatistics<GrowthPassDay>>(
+      `${BASE_URL}/growth-pass-statistics`,
+      {
+        query: { startDateKST, endDateKST },
+        auth: false,
+        signal,
+      },
     ),
+  passes: (
+    { startDateKST, endDateKST }: DashboardDateRange,
+    signal?: AbortSignal,
+  ) =>
+    fetcher<DailyStatistics<PassDay>>(`${BASE_URL}/meemong-pass-statistics`, {
+      query: { startDateKST, endDateKST },
+      auth: false,
+      signal,
+    }),
   timeSales: (
     { startDateKST, endDateKST }: DashboardDateRange,
     signal?: AbortSignal,

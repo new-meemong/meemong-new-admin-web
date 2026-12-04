@@ -10,10 +10,10 @@ export const dashboardQueryOptions = {
       queryFn: ({ signal }) => getWithdrawalRecords(range, signal),
       staleTime: 60_000,
     }),
-  legacyMongDetails: () =>
+  growthPasses: (range: DashboardDateRange) =>
     queryOptions({
-      queryKey: ["dashboard", "legacy-mong-details"],
-      queryFn: ({ signal }) => dashboardAPI.legacyMongDetails(signal),
+      queryKey: ["dashboard", "growth-passes", range],
+      queryFn: ({ signal }) => dashboardAPI.growthPasses(range, signal),
       staleTime: 60_000,
     }),
   users: (range: DashboardDateRange) =>
@@ -98,8 +98,8 @@ export const useDashboardTimeSaleSummary = (range: DashboardDateRange) =>
   useQuery(dashboardQueryOptions.timeSaleSummary(range));
 export const useDashboardPresets = () =>
   useQuery(dashboardQueryOptions.presets());
-export const useDashboardLegacyMongDetails = () =>
-  useQuery(dashboardQueryOptions.legacyMongDetails());
+export const useDashboardGrowthPasses = (range: DashboardDateRange) =>
+  useQuery(dashboardQueryOptions.growthPasses(range));
 export const useDashboardWithdrawalRecords = (range: DashboardDateRange) =>
   useQuery(dashboardQueryOptions.withdrawalRecords(range));
 export const useDashboardPayments = (range: DashboardDateRange) =>

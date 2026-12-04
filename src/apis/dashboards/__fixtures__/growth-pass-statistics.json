@@ -1,0 +1,57 @@
+{
+  "meta": {
+    "startDateKST": "2026-11-01",
+    "endDateKST": "2026-11-01",
+    "timezone": "Asia/Seoul",
+    "unit": "MONG",
+    "priceBasis": "purchaseTimeReceiptPrice",
+    "latestValueBasis": "latestRecordWithinDayByCreatedAtThenId"
+  },
+  "dataCount": 1,
+  "dataList": [
+    {
+      "dateKST": "2026-11-01",
+      "activeUserCount": 10,
+      "activeItemList": [
+        {
+          "days": 30,
+          "activePassCount": 7,
+          "unit": "MONG",
+          "minPaymentMongAmount": 1400,
+          "maxPaymentMongAmount": 1500,
+          "totalPaymentMongAmount": 10200,
+          "knownTotalPaymentMongAmount": 10200,
+          "unknownTotalPaymentCount": 0
+        },
+        {
+          "days": 150,
+          "activePassCount": 3,
+          "unit": "MONG",
+          "minPaymentMongAmount": 4000,
+          "maxPaymentMongAmount": 4500,
+          "totalPaymentMongAmount": null,
+          "knownTotalPaymentMongAmount": 8500,
+          "unknownTotalPaymentCount": 1
+        }
+      ],
+      "purchasedItemList": [
+        {
+          "days": 150,
+          "purchaseCount": 2,
+          "unit": "MONG",
+          "paymentMongAmount": 4500,
+          "totalPaymentMongAmount": 8500,
+          "knownTotalPaymentMongAmount": 8500,
+          "unknownTotalPaymentCount": 0
+        }
+      ],
+      "totals": {
+        "unit": "MONG",
+        "purchaseCount": 2,
+        "totalPaymentMongAmount": 8500,
+        "knownTotalPaymentMongAmount": 8500,
+        "unknownTotalPaymentCount": 0
+      }
+    }
+  ]
+}

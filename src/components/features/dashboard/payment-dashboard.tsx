@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import GrowthPassEstimateTrend from "./growth-pass-estimate-trend";
+import GrowthPassTrend from "./growth-pass-trend";
+import { ActivePassDetails } from "./active-pass-details";
 import { KrwPaymentSection } from "./krw-payment-sections";
 import type {
   DashboardDateRange,
@@ -175,7 +176,7 @@ export default function PaymentDashboard({
           </Panel>
         </div>
       </QueryState>
-      {role !== "model" && <GrowthPassEstimateTrend />}
+      {role !== "model" && <GrowthPassTrend range={range} />}
       <QueryState query={mong}>
         <Panel
           title="몽 보상"
@@ -261,10 +262,22 @@ function PassPayments({ range }: { range: DashboardDateRange }) {
           data={days.map((day) => ({
             dateKST: day.dateKST,
             purchases: day.totals.purchaseCount,
+            activeUsers: day.activeUserCount,
           }))}
           lines={[
-            { key: "purchases", label: "미몽패스 구매", color: "#007aff" },
+            { key: "purchases", label: "미몽패스 구매(건)", color: "#007aff" },
+            { key: "activeUsers", label: "활성 이용자(명)", color: "#1d1d1f" },
           ]}
+        />
+        <ActivePassDetails
+          unit="원"
+          days={days.map((day) => ({
+            dateKST: day.dateKST,
+            items: day.activeItemList.map((item) => ({
+              ...item,
+              amount: item.totalPaymentAmountKRW,
+            })),
+          }))}
         />
       </QueryState>
     </Panel>

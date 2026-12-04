@@ -11,6 +11,7 @@ import users from "./__fixtures__/user-statistics.json";
 import withdrawals from "./__fixtures__/withdrawal-statistics.json";
 import mong from "./__fixtures__/mong-statistics.json";
 import totals from "./__fixtures__/mong-statistics-totals.json";
+import growthPasses from "./__fixtures__/growth-pass-statistics.json";
 import passes from "./__fixtures__/meemong-pass-statistics.json";
 import sales from "./__fixtures__/time-sale-menu-statistics.json";
 import presets from "./__fixtures__/presets.json";
@@ -18,6 +19,7 @@ import payments from "./__fixtures__/payment-statistics.json";
 import hair from "./__fixtures__/v3-hair-consultation-statistics.json";
 import hairSummary from "./__fixtures__/v3-hair-consultation-statistics-summary.json";
 const fixtures: Record<string, unknown> = {
+  "growth-pass-statistics": growthPasses,
   "user-statistics": users,
   "withdrawal-statistics": withdrawals,
   "mong-statistics": mong,
@@ -41,7 +43,8 @@ beforeEach(() => {
     vi.fn(async (url: string) => {
       const { pathname, searchParams } = new URL(url);
       if (
-        pathname.includes("/time-sale-menu-statistics") &&
+        (pathname.includes("/time-sale-menu-statistics") ||
+          pathname.endsWith("-pass-statistics")) &&
         (Array.from(searchParams.keys()).some(
           (key) => !["startDateKST", "endDateKST"].includes(key),
         ) ||
@@ -91,39 +94,12 @@ describe("dashboard server contracts", () => {
       client.clear();
     }
   });
-  it("loads the reference chart's legacy mong details through the query boundary", async () => {
-    const response = {
-      meta: {
-        startDateKST: "2026-09-01 00:00:00",
-        endDateKST: "2026-09-09 00:00:00",
-      },
-      dataCount: 0,
-      dataList: [],
-    };
-    vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(JSON.stringify(response), {
-        headers: { "content-type": "application/json" },
-      }),
-    );
-    const client = new QueryClient();
-    try {
-      expect(
-        await client.fetchQuery(dashboardQueryOptions.legacyMongDetails()),
-      ).toEqual(response);
-      const [url, init] = vi.mocked(fetch).mock.calls[0];
-      expect(String(url)).toBe(
-        "https://api.example.test/api/v1/un-auth/mong-statistics/details",
-      );
-      expect(init?.signal).toBeInstanceOf(AbortSignal);
-    } finally {
-      client.clear();
-    }
-  });
   it.each([
     ["users", "user-statistics"],
     ["withdrawals", "withdrawal-statistics"],
     ["mong", "mong-statistics"],
     ["mongTotals", "mong-statistics/totals"],
+    ["growthPasses", "growth-pass-statistics"],
     ["passes", "meemong-pass-statistics"],
     ["timeSales", "time-sale-menu-statistics"],
     ["timeSaleSummary", "time-sale-menu-statistics/summary"],

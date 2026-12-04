@@ -108,27 +108,17 @@ beforeEach(() => {
       withdrawAt: "2026-09-10T03:00:00Z",
     },
   ]);
-  client.setQueryData(dashboardQueryOptions.legacyMongDetails().queryKey, {
-    meta: {
-      startDateKST: "2026-09-01 00:00:00",
-      endDateKST: "2026-09-11 00:00:00",
-    },
+  client.setQueryData(dashboardQueryOptions.growthPasses(range).queryKey, {
+    meta: { ...range, timezone: "Asia/Seoul" },
     dataCount: 1,
     dataList: [
       {
-        dateKST: "2026-09-01",
-        chargeCount: 0,
-        chargeTotalMong: 0,
-        chargeCountByType: {},
-        chargeMongByType: {},
-        rewardCount: 0,
-        rewardTotalMong: 0,
-        rewardCountByType: {},
-        rewardMongByType: {},
-        usedCount: 8,
-        usedTotalMong: 800,
-        usedCountByType: { "[디자이너] 성장패스 30일": 8 },
-        usedMongByType: { "[디자이너] 성장패스 30일": 800 },
+        dateKST: range.endDateKST,
+        activeUserCount: 2,
+        activeItemList: [
+          { days: 90, activePassCount: 3, totalPaymentMongAmount: 0 },
+        ],
+        totals: { purchaseCount: 0, totalPaymentMongAmount: 0 },
       },
     ],
   });
@@ -342,17 +332,30 @@ describe("dashboard page and query wiring", () => {
     expect(html).toContain("다시 시도");
     expect(trendChart).not.toHaveBeenCalled();
   });
-  it("renders growth-pass estimates from the separate legacy query only for designer/all roles", () => {
-    const html = render(<PaymentDashboard range={range} role="designer" />);
-    expect(html).toContain("성장패스 활성 추이 (추정)");
-    expect(html).toContain("2026-09-10 활성 추정 8건");
-    expect(html).toContain("실제 활성 인원과 다를 수 있습니다");
-    expect(html).not.toContain(
-      "현재 API에서 활성 인원과 활성 이력을 제공하지 않습니다",
+  it("plots active long passes even with zero purchases during the selected range", () => {
+    const html = render(<PaymentDashboard range={range} role="all" />);
+    expect(html).toContain("2026-09-10 활성 이용자 2명");
+    expect(html).toContain("<td>90일</td><td>3건</td><td>0몽</td>");
+    expect(html).toContain("<td>90일</td><td>4건</td><td>미확인</td>");
+    expect(trendChart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [
+          {
+            dateKST: range.endDateKST,
+            activeUsers: 2,
+            purchases: 0,
+            days90: 3,
+          },
+        ],
+      }),
+      undefined,
     );
     expect(
+      render(<PaymentDashboard range={range} role="designer" />),
+    ).toContain("성장패스 활성 추이");
+    expect(
       render(<PaymentDashboard range={range} role="model" />),
-    ).not.toContain("성장패스 활성 추이 (추정)");
+    ).not.toContain("성장패스 활성 추이");
   });
   it("renders the routed home dashboard using server contract data", () => {
     const html = render(<DashboardPage />);
