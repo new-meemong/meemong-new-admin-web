@@ -160,6 +160,8 @@ function ContentsPageContent({ className }: ContentsPageContentProps) {
         chatCount: contentsItem.chatCount,
         isUpgradedToPremium: contentsItem.isUpgradedToPremium,
         premiumUpgradedAt: contentsItem.premiumUpgradedAt,
+        isDowngradedToNormal: contentsItem.isDowngradedToNormal,
+        premiumDowngradedAt: contentsItem.premiumDowngradedAt,
         storeName: contentsItem?.storeName,
         announcementCategory: contentsItem?.category,
         announcementTitle: contentsItem?.description,

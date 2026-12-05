@@ -118,6 +118,8 @@ it.each([
               chatCount: 7,
               isPremium: 1,
               isUpgradedToPremium: true,
+              isDowngradedToNormal: true,
+              premiumDowngradedAt: null,
               premiumUpgradedAt: null,
             },
             {
@@ -126,6 +128,8 @@ it.each([
               chatCount: 0,
               isPremium: tabId === "0" ? 0 : 1,
               isUpgradedToPremium: false,
+              isDowngradedToNormal: false,
+              premiumDowngradedAt: null,
               premiumUpgradedAt: null,
             },
             {
@@ -134,9 +138,34 @@ it.each([
               chatCount: 2,
               isPremium: tabId === "0" ? 0 : 2,
               isUpgradedToPremium: true,
+              isDowngradedToNormal: true,
+              premiumDowngradedAt: null,
               premiumUpgradedAt: "2026-12-04T02:30:00Z",
             },
+            {
+              id: 4,
+              title: "프리미엄으로 작성한 공고",
+              chatCount: 4,
+              isPremium: tabId === "0" ? 0 : 1,
+              isUpgradedToPremium: false,
+              premiumUpgradedAt: null,
+              isDowngradedToNormal: tabId === "0",
+              premiumDowngradedAt:
+                tabId === "0" ? "2026-12-04T02:30:00Z" : null,
+            },
           ];
+          if (tabId === "0") {
+            dataList.push({
+              id: 5,
+              title: "반려된 공고",
+              chatCount: 0,
+              isPremium: 3,
+              isUpgradedToPremium: true,
+              premiumUpgradedAt: null,
+              isDowngradedToNormal: true,
+              premiumDowngradedAt: null,
+            });
+          }
         }
         return new Response(
           JSON.stringify({
@@ -218,7 +247,15 @@ it.each([
         const title = headers.indexOf("제목");
         expect(
           rows.slice(1).map((row) => row.children[title].textContent),
-        ).toEqual(["전환된 공고일반 → 프리미엄", "새 공고", "전환 이력 공고"]);
+        ).toEqual([
+          "전환된 공고일반 → 프리미엄",
+          "새 공고",
+          tabId === "0" ? "전환 이력 공고프리미엄 → 일반" : "전환 이력 공고",
+          tabId === "0"
+            ? "프리미엄으로 작성한 공고프리미엄 → 일반"
+            : "프리미엄으로 작성한 공고",
+          ...(tabId === "0" ? ["반려된 공고"] : []),
+        ]);
       }
       await selectSearchType("USER_ID");
       await type("searchKeyword", "42");

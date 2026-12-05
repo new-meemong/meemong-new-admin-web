@@ -39,6 +39,8 @@ export interface IContents {
   chatCount?: number;
   isUpgradedToPremium?: boolean;
   premiumUpgradedAt?: string | null;
+  isDowngradedToNormal?: boolean;
+  premiumDowngradedAt?: string | null;
   title?: string; // 제목
   postingTitle?: string; // 구인공고 제목
   shortDescription?: string; // 이력서 제목

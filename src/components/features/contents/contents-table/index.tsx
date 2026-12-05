@@ -87,21 +87,25 @@ function ContentsTable({
             header: "제목",
             cell: ({ row }) => {
               const post = row.original;
+              const transition =
+                post.isPremium === 0 && post.isDowngradedToNormal
+                  ? { label: "프리미엄 → 일반", at: post.premiumDowngradedAt }
+                  : post.isPremium === 1 && post.isUpgradedToPremium
+                    ? { label: "일반 → 프리미엄", at: post.premiumUpgradedAt }
+                    : null;
               return (
                 <>
                   <span className="cursor-pointer text-secondary-foreground hover:underline">
                     {post.title}
                   </span>
-                  {post.isUpgradedToPremium && post.isPremium === 1 && (
+                  {transition && (
                     <div
                       className="text-muted-foreground"
                       title={
-                        post.premiumUpgradedAt
-                          ? formatDate(post.premiumUpgradedAt)
-                          : undefined
+                        transition.at ? formatDate(transition.at) : undefined
                       }
                     >
-                      일반 → 프리미엄
+                      {transition.label}
                     </div>
                   )}
                 </>
