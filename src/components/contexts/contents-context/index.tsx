@@ -1,7 +1,7 @@
 "use client";
+import { useDetailParams, updateDetail } from "@/lib/detail-url";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import React, { createContext, useContext } from "react";
 
 interface ContentsContextType {
   tabId: string;
@@ -13,27 +13,15 @@ const ContentsContext = createContext<ContentsContextType | undefined>(
 );
 
 export function ContentsProvider({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const initialTabId = searchParams.get("tabId") ?? "0";
-  const [tabId, setTabIdState] = useState<string>(initialTabId);
-
-  const setTabId = (id: string) => {
-    setTabIdState(id);
-
-    const params = new URLSearchParams(searchParams);
-    params.set("tabId", id);
-    router.replace(`${pathname}?${params.toString()}`);
-  };
-
-  useEffect(() => {
-    const urlTabId = searchParams.get("tabId");
-    if (urlTabId && urlTabId !== tabId) {
-      setTabIdState(urlTabId);
-    }
-  }, [searchParams]);
+  const tabId = useDetailParams().get("tabId") ?? "0";
+  const setTabId = (id: string) =>
+    updateDetail({
+      tabId: id,
+      postId: null,
+      authorId: null,
+      commentId: null,
+      answerId: null,
+    });
 
   return (
     <ContentsContext.Provider value={{ tabId, setTabId }}>

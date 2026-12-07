@@ -1,4 +1,5 @@
 "use client";
+import { detailId, useDetailParams, selectPost } from "@/lib/detail-url";
 
 import { ColumnDef, Row } from "@tanstack/react-table";
 import CommonPagination, {
@@ -8,7 +9,7 @@ import CommonTable, {
   CommonTableProps,
 } from "@/components/shared/common-table";
 import { ContentsCategoryType, IContents } from "@/models/contents";
-import React, { useCallback, useState } from "react";
+import React, { useCallback } from "react";
 
 import AnnouncementDetailModal from "@/components/features/contents/contents-detail-modal/announcement-detail-modal";
 import { DEFAULT_PAGINATION } from "@/components/shared/common-pagination/contants";
@@ -20,7 +21,6 @@ import { UserRoleType } from "@/models/users";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/utils/date";
 import { useContentsContext } from "@/components/contexts/contents-context";
-import { useModal } from "@/components/shared/modal/useModal";
 
 interface ContentsTableProps
   extends Omit<CommonTableProps<IContents> & CommonPaginationProps, "columns"> {
@@ -39,13 +39,16 @@ function ContentsTable({
   onRefresh,
   ...props
 }: ContentsTableProps) {
-  const modal = useModal();
+  const params = useDetailParams();
+  const postId = detailId(params, "postId");
+  const authorId = detailId(params, "authorId");
 
   const { tabId } = useContentsContext();
 
-  const [selectedContents, setSelectedContents] = useState<IContents | null>(
-    null,
-  );
+  const row = data?.find((entry) => entry.id === postId);
+  const userId =
+    row?.userInfo?.userId ??
+    (tabId === "3" ? (authorId ?? undefined) : undefined);
 
   const getColumnsByCategory = (
     category: ContentsCategoryType,
@@ -295,8 +298,7 @@ function ContentsTable({
   const columns = getColumnsByCategory(tabId as ContentsCategoryType);
 
   const handleClickRow = useCallback((row: Row<IContents>) => {
-    setSelectedContents(row.original);
-    modal.open();
+    selectPost(row.original.id, row.original.userInfo?.userId);
   }, []);
 
   return (
@@ -314,40 +316,44 @@ function ContentsTable({
         onPageChange={onPageChange}
         onSizeChange={onSizeChange}
       />
-      {selectedContents && (
+      {postId !== null && (
         <>
           {(tabId === "0" || tabId === "1") && (
             <ThunderAnnouncementDetailModal
-              isOpen={modal.isOpen}
-              onClose={modal.close}
-              contents={selectedContents}
-              categoryId={selectedContents.isPremium === 0 ? "0" : "1"}
+              isOpen
+              onClose={() => selectPost(null)}
+              postId={postId}
+              userId={userId}
+              categoryId={row ? (row.isPremium === 0 ? "0" : "1") : tabId}
               onRefresh={onRefresh}
             />
           )}
           {tabId === "2" && (
             <JobPostingDetailModal
-              isOpen={modal.isOpen}
-              onClose={modal.close}
-              contents={selectedContents}
+              isOpen
+              onClose={() => selectPost(null)}
+              postId={postId}
+              userId={userId}
               categoryId={tabId as ContentsCategoryType}
               onRefresh={onRefresh}
             />
           )}
           {tabId === "3" && (
             <ResumeDetailModal
-              isOpen={modal.isOpen}
-              onClose={modal.close}
-              contents={selectedContents}
+              isOpen
+              onClose={() => selectPost(null)}
+              postId={postId}
+              userId={userId}
               categoryId={tabId as ContentsCategoryType}
               onRefresh={onRefresh}
             />
           )}
           {tabId === "4" && (
             <AnnouncementDetailModal
-              isOpen={modal.isOpen}
-              onClose={modal.close}
-              contents={selectedContents}
+              isOpen
+              onClose={() => selectPost(null)}
+              postId={postId}
+              userId={userId}
               categoryId={tabId as ContentsCategoryType}
               onRefresh={onRefresh}
             />

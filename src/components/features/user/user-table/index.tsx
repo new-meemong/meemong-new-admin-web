@@ -1,4 +1,5 @@
 "use client";
+import { detailId, useDetailParams, updateDetail } from "@/lib/detail-url";
 
 import { CellContext, ColumnDef, Row } from "@tanstack/react-table";
 import CommonPagination, {
@@ -8,7 +9,7 @@ import CommonTable, {
   CommonTableProps,
 } from "@/components/shared/common-table";
 import { UserListItem, UserRoleType } from "@/models/users";
-import React, { useCallback, useState } from "react";
+import React, { useCallback } from "react";
 
 import { DEFAULT_PAGINATION } from "@/components/shared/common-pagination/contants";
 import ImageTable from "@/components/shared/image-table";
@@ -20,7 +21,10 @@ import { getUserRole } from "@/utils/user";
 import { useUsersContext } from "@/components/contexts/users-context";
 
 interface UserTableProps
-  extends Omit<CommonTableProps<UserListItem> & CommonPaginationProps, "columns"> {
+  extends Omit<
+    CommonTableProps<UserListItem> & CommonPaginationProps,
+    "columns"
+  > {
   className?: string;
   onRefresh: () => void;
   showPagination?: boolean;
@@ -41,9 +45,7 @@ function UserTable({
   ...props
 }: UserTableProps) {
   const { isPhotoMode } = useUsersContext();
-  const [detailOpen, setDetailOpen] = useState(false);
-
-  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const selectedUserId = detailId(useDetailParams(), "userId");
 
   // 디자이너가 아닌 경우 (전체 또는 모델) 휴식중/추천모델 컬럼 표시
   const showModelColumns = selectedRole !== "2";
@@ -199,8 +201,7 @@ function UserTable({
   ];
 
   const handleClickRow = useCallback((row: Row<UserListItem>) => {
-    setSelectedUserId(row.original?.id);
-    setDetailOpen(true);
+    updateDetail({ userId: row.original.id });
   }, []);
 
   return (
@@ -301,8 +302,8 @@ function UserTable({
         />
       )}
       <UserDetailModal
-        isOpen={detailOpen}
-        onClose={() => setDetailOpen(false)}
+        isOpen={selectedUserId !== null}
+        onClose={() => updateDetail({ userId: null })}
         userId={selectedUserId ?? 0}
         onRefresh={onRefresh}
       />

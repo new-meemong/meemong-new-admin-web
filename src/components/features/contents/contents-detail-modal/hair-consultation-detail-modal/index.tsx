@@ -1,4 +1,5 @@
 "use client";
+import { detailId, useDetailParams, updateDetail } from "@/lib/detail-url";
 
 import {
   Calendar,
@@ -8,20 +9,20 @@ import {
   MessageCircle,
   Pencil,
   Scissors,
-  Trash2
+  Trash2,
 } from "lucide-react";
 import {
   FormControl,
   FormField,
   FormItem,
-  FormMessage
+  FormMessage,
 } from "@/components/ui/form";
 import { FormProvider, useForm, useFormContext } from "react-hook-form";
 import {
   IHairConsultationAnswer,
   IHairConsultationComment,
   IHairConsultationDetail,
-  IHairConsultationListItem
+  IHairConsultationListItem,
 } from "@/models/hairConsultations";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -30,9 +31,10 @@ import {
   useGetHairConsultationAnswersQuery,
   useGetHairConsultationByIdQuery,
   useGetHairConsultationCommentsQuery,
-  usePutHairConsultationMutation
+  usePutHairConsultationMutation,
 } from "@/queries/hairConsultations";
 
+import { CommentLink, hasComment } from "../../comment-link";
 import { Button } from "@/components/ui/button";
 import ImageBox from "@/components/shared/image-box";
 import { Input } from "@/components/ui/input";
@@ -50,7 +52,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 
 const schema = z.object({
   title: z.string().min(1, "제목을 입력해주세요."),
-  content: z.string().min(1, "내용을 입력해주세요.")
+  content: z.string().min(1, "내용을 입력해주세요."),
 });
 
 type FormType = z.infer<typeof schema>;
@@ -59,7 +61,7 @@ type TabType = "info" | "comments" | "answers";
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  item: IHairConsultationListItem;
+  item: IHairConsultationListItem | IHairConsultationDetail;
   onRefresh: () => void;
 }
 
@@ -67,21 +69,23 @@ export default function HairConsultationDetailModal({
   isOpen,
   onClose,
   item,
-  onRefresh
+  onRefresh,
 }: Props) {
   const dialog = useDialog();
-  const [activeTab, setActiveTab] = useState<TabType>("info");
+  const [tab, setActiveTab] = useState<TabType>("info");
 
+  const commentId = detailId(useDetailParams(), "commentId");
+  const activeTab = commentId ? "comments" : tab;
   const detailQuery = useGetHairConsultationByIdQuery(item.id, {
-    enabled: isOpen
+    enabled: isOpen,
   });
   const commentsQuery = useGetHairConsultationCommentsQuery(
     { hairConsultationId: item.id, __limit: 50 },
-    { enabled: isOpen }
+    { enabled: isOpen },
   );
   const answersQuery = useGetHairConsultationAnswersQuery(
     { hairConsultationId: item.id, __limit: 50 },
-    { enabled: isOpen }
+    { enabled: isOpen },
   );
 
   const putMutation = usePutHairConsultationMutation();
@@ -90,7 +94,7 @@ export default function HairConsultationDetailModal({
 
   const form = useForm<FormType>({
     resolver: zodResolver(schema),
-    defaultValues: { title: item.title, content: item.content }
+    defaultValues: { title: item.title, content: item.content },
   });
 
   useEffect(() => {
@@ -106,7 +110,7 @@ export default function HairConsultationDetailModal({
       await putMutation.mutateAsync({
         hairConsultationId: item.id,
         title: form.getValues("title"),
-        content: form.getValues("content")
+        content: form.getValues("content"),
       });
       toast.success("게시글을 수정했습니다.");
       detailQuery.refetch();
@@ -129,7 +133,9 @@ export default function HairConsultationDetailModal({
     }
   }, [dialog, deleteMutation, item.id, onRefresh, onClose]);
 
-  const commentCount = commentsQuery.data?.dataCount ?? item.commentCount;
+  const commentCount =
+    commentsQuery.data?.dataCount ??
+    ("commentCount" in item ? item.commentCount : undefined);
   const answerCount = answersQuery.data?.dataCount;
   const authorId = item.user?.id ?? item.hairConsultationCreateUserId;
   const authorDisplayName =
@@ -139,12 +145,12 @@ export default function HairConsultationDetailModal({
     { key: "info", label: "상세정보" },
     {
       key: "comments",
-      label: `댓글${commentCount > 0 ? ` (${commentCount})` : ""}`
+      label: `댓글${(commentCount ?? 0) > 0 ? ` (${commentCount})` : ""}`,
     },
     {
       key: "answers",
-      label: `컨설팅 답변${answerCount != null ? ` (${answerCount})` : ""}`
-    }
+      label: `컨설팅 답변${answerCount != null ? ` (${answerCount})` : ""}`,
+    },
   ];
 
   return (
@@ -171,9 +177,7 @@ export default function HairConsultationDetailModal({
                   {authorId?.toString().slice(-2) ?? "?"}
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-xs text-foreground-weak">
-                    작성자
-                  </span>
+                  <span className="text-xs text-foreground-weak">작성자</span>
                   <span className="text-base font-semibold text-foreground">
                     {authorDisplayName}
                   </span>
@@ -188,17 +192,17 @@ export default function HairConsultationDetailModal({
               <div className="flex items-center gap-3 flex-wrap">
                 <StatChip
                   icon={<Eye className="w-3.5 h-3.5" />}
-                  value={item.viewCount}
+                  value={"viewCount" in item ? item.viewCount : undefined}
                   label="조회"
                 />
                 <StatChip
                   icon={<Heart className="w-3.5 h-3.5" />}
-                  value={item.likeCount}
+                  value={"likeCount" in item ? item.likeCount : undefined}
                   label="좋아요"
                 />
                 <StatChip
                   icon={<MessageCircle className="w-3.5 h-3.5" />}
-                  value={item.commentCount}
+                  value={"commentCount" in item ? item.commentCount : undefined}
                   label="댓글"
                 />
                 <div className="flex items-center gap-1 text-sm text-foreground">
@@ -247,12 +251,15 @@ export default function HairConsultationDetailModal({
               {TABS.map((tab) => (
                 <button
                   key={tab.key}
-                  onClick={() => setActiveTab(tab.key)}
+                  onClick={() => {
+                    setActiveTab(tab.key);
+                    if (commentId) updateDetail({ commentId: null });
+                  }}
                   className={cn(
                     "px-4 py-2 text-base font-medium rounded-t-lg transition-colors relative",
                     activeTab === tab.key
                       ? "text-secondary-foreground bg-secondary-background/40 after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-secondary-foreground"
-                      : "text-foreground-weak hover:text-foreground hover:bg-muted/50"
+                      : "text-foreground-weak hover:text-foreground hover:bg-muted/50",
                   )}
                 >
                   {tab.label}
@@ -274,6 +281,23 @@ export default function HairConsultationDetailModal({
                   isLoading={commentsQuery.isLoading}
                 />
               )}
+              {commentId &&
+                !commentsQuery.isLoading &&
+                !hasComment(commentsQuery.data?.dataList, commentId) &&
+                (commentsQuery.data?.__nextCursor ? (
+                  <LinkedCommentPage
+                    postId={item.id}
+                    id={commentId}
+                    cursor={commentsQuery.data.__nextCursor}
+                    seen={[]}
+                  />
+                ) : (
+                  <p role="status">
+                    {commentsQuery.isError
+                      ? "댓글을 불러올 수 없습니다."
+                      : "해당 댓글을 찾을 수 없습니다."}
+                  </p>
+                ))}
               {activeTab === "answers" && (
                 <AnswersTab
                   answers={answersQuery.data?.dataList ?? []}
@@ -293,16 +317,16 @@ export default function HairConsultationDetailModal({
 function StatChip({
   icon,
   value,
-  label
+  label,
 }: {
   icon: React.ReactNode;
-  value: number;
+  value?: number;
   label: string;
 }) {
   return (
     <div className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-sm text-foreground">
       {icon}
-      <span className="font-semibold">{value}</span>
+      <span className="font-semibold">{value ?? "–"}</span>
       <span className="text-foreground-weak">{label}</span>
     </div>
   );
@@ -354,7 +378,7 @@ function EditFormContent() {
 // ── 상세정보 탭 ───────────────────────────────────────────────────────────────
 function DetailInfoTab({
   detail,
-  isLoading
+  isLoading,
 }: {
   detail: IHairConsultationDetail | undefined;
   isLoading: boolean;
@@ -372,7 +396,7 @@ function DetailInfoTab({
       value:
         detail.desiredCostPrice != null
           ? `${detail.desiredCostPrice.toLocaleString()}원`
-          : "-"
+          : "-",
     },
     { label: "모발상태", value: detail.texture || "-" },
     { label: "퍼스널컬러", value: detail.personalColor || "-" },
@@ -392,27 +416,27 @@ function DetailInfoTab({
           </div>
         ) : (
           "-"
-        )
+        ),
     },
     {
       label: "스타일 설명",
-      value: detail.aspirationImageDescription || "-"
+      value: detail.aspirationImageDescription || "-",
     },
     { label: "시술이력", value: detail.hairConsultTreatmentDescription || "-" },
     {
       label: "시술",
       value: detail.treatment
         ? `${detail.treatment.treatmentType}${detail.treatment.treatmentDate ? ` (${detail.treatment.treatmentDate})` : ""}`
-        : "-"
+        : "-",
     },
     {
       label: "생성일",
-      value: formatDate(detail.createdAt, "YYYY.MM.DD / HH:mm")
+      value: formatDate(detail.createdAt, "YYYY.MM.DD / HH:mm"),
     },
     {
       label: "최종수정일",
-      value: formatDate(detail.contentUpdatedAt, "YYYY.MM.DD / HH:mm")
-    }
+      value: formatDate(detail.contentUpdatedAt, "YYYY.MM.DD / HH:mm"),
+    },
   ];
 
   return (
@@ -424,7 +448,7 @@ function DetailInfoTab({
             key={row.label}
             className={cn(
               "flex items-start gap-4 px-4 py-3",
-              i !== infoRows.length - 1 && "border-b border-border"
+              i !== infoRows.length - 1 && "border-b border-border",
             )}
           >
             <span className="w-[80px] flex-shrink-0 text-sm font-medium text-foreground-weak pt-0.5">
@@ -477,7 +501,7 @@ function DetailInfoTab({
 
 function ImageSection({
   title,
-  children
+  children,
 }: {
   title: string;
   children: React.ReactNode;
@@ -493,7 +517,7 @@ function ImageSection({
 // ── 댓글 탭 ───────────────────────────────────────────────────────────────────
 function CommentsTab({
   comments,
-  isLoading
+  isLoading,
 }: {
   comments: IHairConsultationComment[];
   isLoading: boolean;
@@ -506,6 +530,7 @@ function CommentsTab({
       {comments.map((comment) => (
         <div
           key={comment.id}
+          id={`comment-${comment.id}`}
           className="rounded-xl border border-border bg-background overflow-hidden"
         >
           <div className="flex items-start gap-3 p-4">
@@ -514,7 +539,7 @@ function CommentsTab({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <span className="text-sm font-medium">
-                    {comment.user.name}
+                    {comment.user.name} <CommentLink id={comment.id} />
                   </span>
                   <RoleBadge role={comment.user.role} />
                 </div>
@@ -533,10 +558,11 @@ function CommentsTab({
               {comment.replies.map((reply, i) => (
                 <div
                   key={reply.id}
+                  id={`comment-${reply.id}`}
                   className={cn(
                     "flex items-start gap-3 px-4 py-3",
                     i !== comment.replies.length - 1 &&
-                      "border-b border-border/50"
+                      "border-b border-border/50",
                   )}
                 >
                   <div className="w-4 flex-shrink-0" />
@@ -549,7 +575,7 @@ function CommentsTab({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <span className="text-sm font-medium">
-                          {reply.user.name}
+                          {reply.user.name} <CommentLink id={reply.id} />
                         </span>
                         <RoleBadge role={reply.user.role} />
                       </div>
@@ -575,7 +601,7 @@ function CommentsTab({
 function AnswersTab({
   answers,
   isLoading,
-  hairConsultationId
+  hairConsultationId,
 }: {
   answers: IHairConsultationAnswer[];
   isLoading: boolean;
@@ -605,7 +631,7 @@ function AnswersTab({
           className={cn(
             "w-full text-left rounded-xl border border-border bg-background overflow-hidden",
             "hover:border-secondary-foreground hover:shadow-sm transition-all",
-            answer.deletedAt && "opacity-60"
+            answer.deletedAt && "opacity-60",
           )}
         >
           <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/20">
@@ -672,7 +698,7 @@ function AnswersTab({
 function AnswerDetailView({
   hairConsultationId,
   answerId,
-  onBack
+  onBack,
 }: {
   hairConsultationId: number;
   answerId: number;
@@ -680,7 +706,7 @@ function AnswerDetailView({
 }) {
   const { data: answer, isLoading } = useGetHairConsultationAnswerByIdQuery(
     hairConsultationId,
-    answerId
+    answerId,
   );
 
   if (isLoading) return <LoadingState />;
@@ -701,44 +727,44 @@ function AnswerDetailView({
       label: "얼굴형",
       value: answer.faceShape
         ? `${answer.faceShape}${answer.isFaceShapeAdvice ? " (어드바이스)" : ""}`
-        : "-"
+        : "-",
     },
     {
       label: "앞머리",
       value:
         answer.bangsTypes.length > 0
           ? `${answer.bangsTypes.join(", ")}${answer.isBangsTypeAdvice ? " (어드바이스)" : ""}`
-          : "-"
+          : "-",
     },
     {
       label: "헤어길이",
       value:
         answer.hairLengths.length > 0
           ? `${answer.hairLengths.join(", ")}${answer.isHairLengthAdvice ? " (어드바이스)" : ""}`
-          : "-"
+          : "-",
     },
     {
       label: "레이어",
       value:
         answer.hairLayers.length > 0
           ? `${answer.hairLayers.join(", ")}${answer.isHairLayerAdvice ? " (어드바이스)" : ""}`
-          : "-"
+          : "-",
     },
     {
       label: "컬",
       value:
         answer.hairCurls.length > 0
           ? `${answer.hairCurls.join(", ")}${answer.isHairCurlAdvice ? " (어드바이스)" : ""}`
-          : "-"
+          : "-",
     },
     {
       label: "작성일",
-      value: formatDate(answer.createdAt, "YYYY.MM.DD / HH:mm")
+      value: formatDate(answer.createdAt, "YYYY.MM.DD / HH:mm"),
     },
     {
       label: "수정일",
-      value: formatDate(answer.updatedAt, "YYYY.MM.DD / HH:mm")
-    }
+      value: formatDate(answer.updatedAt, "YYYY.MM.DD / HH:mm"),
+    },
   ];
 
   return (
@@ -778,7 +804,7 @@ function AnswerDetailView({
             key={row.label}
             className={cn(
               "flex items-start gap-4 px-4 py-3",
-              i !== infoRows.length - 1 && "border-b border-border"
+              i !== infoRows.length - 1 && "border-b border-border",
             )}
           >
             <span className="w-[80px] flex-shrink-0 text-sm font-medium text-foreground-weak pt-0.5">
@@ -828,7 +854,7 @@ function AnswerDetailView({
 function UserAvatar({
   name,
   role,
-  size = "md"
+  size = "md",
 }: {
   name: string;
   role: number;
@@ -843,7 +869,7 @@ function UserAvatar({
         size === "sm" ? "w-6 h-6 text-[10px]" : "w-8 h-8 text-sm",
         isDesigner
           ? "bg-secondary-background text-secondary-foreground"
-          : "bg-muted text-muted-foreground"
+          : "bg-muted text-muted-foreground",
       )}
     >
       {initials}
@@ -865,7 +891,7 @@ function HairTag({ label, value }: { label: string; value: string }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-sm">
       <span className="text-foreground-weak">{label}</span>
-      <span className="font-semibold text-foreground">{value}</span>
+      <span className="font-semibold text-foreground">{value ?? "–"}</span>
     </span>
   );
 }
@@ -888,5 +914,39 @@ function EmptyState({ message }: { message: string }) {
       </div>
       <p className="text-base text-foreground">{message}</p>
     </div>
+  );
+}
+
+function LinkedCommentPage({
+  postId,
+  id,
+  cursor,
+  seen,
+}: {
+  postId: number;
+  id: number;
+  cursor: string;
+  seen: string[];
+}) {
+  const query = useGetHairConsultationCommentsQuery({
+    hairConsultationId: postId,
+    __limit: 50,
+    __nextCursor: cursor,
+  });
+  if (query.isLoading) return <p role="status">댓글을 찾는 중…</p>;
+  if (query.isError) return <p role="alert">댓글을 불러올 수 없습니다.</p>;
+  const rows =
+    query.data?.dataList.filter((row) => hasComment([row], id)) ?? [];
+  if (rows.length) return <CommentsTab comments={rows} isLoading={false} />;
+  const next = query.data?.__nextCursor;
+  return next && next !== cursor && !seen.includes(next) ? (
+    <LinkedCommentPage
+      postId={postId}
+      id={id}
+      cursor={next}
+      seen={[...seen, cursor]}
+    />
+  ) : (
+    <p role="status">해당 댓글을 찾을 수 없습니다.</p>
   );
 }

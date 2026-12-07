@@ -1,6 +1,6 @@
 "use client";
 
-import { ContentsCategoryType, IContents } from "@/models/contents";
+import { ContentsCategoryType } from "@/models/contents";
 
 import AnnouncementDetailForm from "@/components/features/contents/contents-detail-modal/announcement-detail-form";
 import { CONTENTS_CATEGORY_MAP } from "@/constants/contents";
@@ -16,7 +16,8 @@ import { useGetUserDetailQuery } from "@/queries/users";
 interface AnnouncementDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
-  contents: IContents;
+  postId: number;
+  userId?: number;
   categoryId: ContentsCategoryType;
   onRefresh?: () => void;
 }
@@ -24,11 +25,12 @@ interface AnnouncementDetailModalProps {
 export default function AnnouncementDetailModal({
   isOpen,
   onClose,
-  contents,
+  postId,
+  userId,
   categoryId,
-  onRefresh
+  onRefresh,
 }: AnnouncementDetailModalProps) {
-  const getUserDetailQuery = useGetUserDetailQuery(contents?.userInfo?.userId);
+  const getUserDetailQuery = useGetUserDetailQuery(userId);
 
   return (
     <Modal
@@ -48,14 +50,18 @@ export default function AnnouncementDetailModal({
             <h3 className={cn("typo-title-2-semibold text-foreground")}>
               유저 정보
             </h3>
-            <ContentsDetailUserForm formData={getUserDetailQuery.data!} />
+            {userId ? (
+              <ContentsDetailUserForm formData={getUserDetailQuery.data!} />
+            ) : (
+              <p>작성자 정보가 없습니다.</p>
+            )}
           </div>
           <div className={cn("flex-1 flex flex-col gap-4 pr-6")}>
             <h3 className={cn("typo-title-2-semibold text-foreground")}>
               모집공고 상세
             </h3>
             <AnnouncementDetailForm
-              id={contents?.id}
+              id={postId}
               onClose={onClose}
               onRefresh={onRefresh}
             />

@@ -63,11 +63,11 @@ export const jobPostingAPI = {
     return normalizePaginatedResponse(response);
   },
   getById: async (jobPostingId?: number) => {
-    const response = await fetcher<IJobPostingForm>(
+    const response = await fetcher<{ data: IJobPostingForm }>(
       `${BASE_URL}/${jobPostingId}`,
     );
 
-    return response;
+    return response.data;
   },
   getAllByUserId: async (userId?: number) => {
     const response = await fetcher<ServerPaginatedResponse<IJobPostingForm>>(

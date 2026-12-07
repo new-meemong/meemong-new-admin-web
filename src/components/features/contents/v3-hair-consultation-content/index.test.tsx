@@ -132,6 +132,7 @@ async function change(selector: string, value: string) {
   });
 }
 beforeEach(async () => {
+  window.history.replaceState(null, "", "/contents?tabId=8");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.test");
   calls = [];

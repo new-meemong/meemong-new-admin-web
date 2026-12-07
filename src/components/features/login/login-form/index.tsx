@@ -2,6 +2,7 @@
 
 import React, { FormEvent, useCallback, useState } from "react";
 
+import { adminReturnPath } from "@/lib/admin-return-path";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,7 @@ export default function LoginForm() {
         event.stopPropagation();
         const response = await postAdminLoginMutation.mutateAsync({
           name,
-          password
+          password,
         });
         const token = response.token;
 
@@ -34,12 +35,14 @@ export default function LoginForm() {
           sessionStorage.setItem("adminPassword", password);
         }
 
-        router.push("/dashboard");
+        router.replace(
+          adminReturnPath(new URLSearchParams(location.search).get("next")),
+        );
       } catch (error) {
         console.log(error);
       }
     },
-    [name, password, postAdminLoginMutation, router]
+    [name, password, postAdminLoginMutation, router],
   );
 
   return (

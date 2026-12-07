@@ -1,4 +1,5 @@
 "use client";
+import { detailId, useDetailParams, selectPost } from "@/lib/detail-url";
 
 import { useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -54,7 +55,8 @@ export default function V3HairConsultationContent({
     visibility: "ALL",
   });
   const [filterError, setFilterError] = useState("");
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const params = useDetailParams();
+  const selectedId = detailId(params, "postId");
   const pagination = useContentsCursorPagination({ initialPageSize: 20 });
   const list = useV3Consultations({
     ...filters,
@@ -192,7 +194,7 @@ export default function V3HairConsultationContent({
       return;
     }
     setFilterError("");
-    setSelectedId(null);
+    selectPost(null);
     pagination.resetPagination();
     setFilters({
       searchType: draft.searchKeyword.trim() ? draft.searchType : undefined,
@@ -293,7 +295,7 @@ export default function V3HairConsultationContent({
           type="button"
           variant="outline"
           onClick={() => {
-            setSelectedId(null);
+            selectPost(null);
             setDraft(DEFAULT_FILTERS);
             setFilters({ visibility: "ALL" });
             setFilterError("");
@@ -333,7 +335,7 @@ export default function V3HairConsultationContent({
             <CommonTable
               data={list.data?.dataList ?? []}
               columns={columns}
-              onClickRow={({ original }) => setSelectedId(original.id)}
+              onClickRow={({ original }) => selectPost(original.id)}
             />
           </div>
         </div>
@@ -347,7 +349,9 @@ export default function V3HairConsultationContent({
         <V3ConsultationDetailModal
           key={selectedId}
           id={selectedId}
-          onClose={() => setSelectedId(null)}
+          initialAnswerId={detailId(params, "answerId") ?? undefined}
+          linkAnswers
+          onClose={() => selectPost(null)}
         />
       )}
     </div>

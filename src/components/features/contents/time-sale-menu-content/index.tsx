@@ -1,4 +1,5 @@
 "use client";
+import { detailId, useDetailParams, selectPost } from "@/lib/detail-url";
 
 import useContentSearchInput, {
   getContentSearchQuery,
@@ -42,7 +43,7 @@ import {
   useVerificationSummary,
   useGetTimeSaleMenusQuery,
 } from "@/queries/timeSaleMenus";
-import { useModal } from "@/components/shared/modal/useModal";
+import { useGetTimeSaleMenuByIdQuery } from "@/queries/timeSaleMenus";
 
 const TimeSaleMenuDetailModal = dynamic(
   () =>
@@ -238,9 +239,7 @@ interface TimeSaleMenuContentProps {
 export default function TimeSaleMenuContent({
   className,
 }: TimeSaleMenuContentProps) {
-  const modal = useModal();
-  const [selectedTimeSaleMenu, setSelectedTimeSaleMenu] =
-    useState<ITimeSaleMenu | null>(null);
+  const postId = detailId(useDetailParams(), "postId");
   const [filters, setFilters] = useState<TimeSaleMenuFilterParams>(
     DEFAULT_FILTER_PARAMS,
   );
@@ -348,18 +347,21 @@ export default function TimeSaleMenuContent({
     [],
   );
 
-  const handleClickRow = useCallback(
-    (row: Row<ITimeSaleMenu>) => {
-      setSelectedTimeSaleMenu(row.original);
-      modal.open();
-    },
-    [modal],
+  const listed = getTimeSaleMenusQuery.data?.content?.find(
+    (row) => row.id === postId,
   );
+  const linked = useGetTimeSaleMenuByIdQuery(postId ?? 0, {
+    enabled: Boolean(postId && !listed),
+  });
+  const selectedTimeSaleMenu = listed ?? linked.data;
+
+  const handleClickRow = useCallback((row: Row<ITimeSaleMenu>) => {
+    selectPost(row.original.id);
+  }, []);
 
   const handleClose = useCallback(() => {
-    modal.close();
-    setSelectedTimeSaleMenu(null);
-  }, [modal]);
+    selectPost(null);
+  }, []);
 
   return (
     <div
@@ -516,7 +518,8 @@ export default function TimeSaleMenuContent({
         </p>
       )}
       <p className="text-sm text-muted-foreground">
-        조건을 선택한 후 검색 버튼을 누르면 적용됩니다. 조회수·요청수·수락수와 예약률은 누적 기준입니다.
+        조건을 선택한 후 검색 버튼을 누르면 적용됩니다. 조회수·요청수·수락수와
+        예약률은 누적 기준입니다.
       </p>
       {getTimeSaleMenusQuery.data && (
         <p role="status" className="min-h-5 text-sm text-muted-foreground">
@@ -566,6 +569,16 @@ export default function TimeSaleMenuContent({
         }}
       />
 
+      {postId && !selectedTimeSaleMenu && (
+        <p role="status">
+          {linked.isError
+            ? "상세를 불러올 수 없습니다."
+            : linked.isFetching
+              ? "상세를 불러오는 중…"
+              : "해당 게시물을 찾을 수 없습니다."}{" "}
+          <button onClick={handleClose}>닫기</button>
+        </p>
+      )}
       {selectedTimeSaleMenu && (
         <TimeSaleMenuDetailModal
           key={selectedTimeSaleMenu.id}
@@ -574,7 +587,7 @@ export default function TimeSaleMenuContent({
             const next = await nextPendingMenu(current, size, saved);
             if (next.menu) {
               if (previous) setPage(next.page);
-              setSelectedTimeSaleMenu(next.menu);
+              selectPost(next.menu.id);
             } else {
               if (previous)
                 setPage(
@@ -586,7 +599,7 @@ export default function TimeSaleMenuContent({
               handleClose();
             }
           }}
-          isOpen={modal.isOpen}
+          isOpen
           onClose={handleClose}
           timeSaleMenu={selectedTimeSaleMenu}
           onRefresh={() => getTimeSaleMenusQuery.refetch()}

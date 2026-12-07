@@ -126,13 +126,8 @@ function LinkedThunderDetail({
         onClose={onClose}
         onRefresh={onRefresh}
         categoryId={query.data.isPremium ? "1" : "0"}
-        contents={{
-          id: target.id,
-          isPremium: query.data.isPremium,
-          createdAt: query.data.createdAt,
-          deletedAt: "",
-          userInfo: { userId: target.userId, displayName: "" },
-        }}
+        postId={target.id}
+        userId={target.userId}
       />
     );
   return (

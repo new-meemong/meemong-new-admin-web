@@ -1,4 +1,5 @@
 "use client";
+import { detailId, useDetailParams } from "@/lib/detail-url";
 
 import {
   Calendar,
@@ -10,20 +11,20 @@ import {
   MessageCircle,
   Pencil,
   Scissors,
-  Trash2
+  Trash2,
 } from "lucide-react";
 import {
   FormControl,
   FormField,
   FormItem,
-  FormMessage
+  FormMessage,
 } from "@/components/ui/form";
 import { FormProvider, useForm, useFormContext } from "react-hook-form";
 import {
   IShampooRoom,
   IShampooRoomComment,
   IShampooRoomReply,
-  ShampooRoomCategory
+  ShampooRoomCategory,
 } from "@/models/shampooRooms";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -31,9 +32,10 @@ import {
   useDeleteShampooRoomMutation,
   useGetShampooRoomByIdQuery,
   useGetShampooRoomCommentsQuery,
-  usePutShampooRoomMutation
+  usePutShampooRoomMutation,
 } from "@/queries/shampooRooms";
 
+import { CommentLink, hasComment } from "../../comment-link";
 import { Button } from "@/components/ui/button";
 import ImageBox from "@/components/shared/image-box";
 import { Input } from "@/components/ui/input";
@@ -54,20 +56,20 @@ const CATEGORY_OPTIONS: { label: string; value: string }[] = [
   { value: "FREE", label: "자유" },
   { value: "EDUCATION", label: "교육" },
   { value: "PRODUCT", label: "제품" },
-  { value: "MARKET", label: "마켓" }
+  { value: "MARKET", label: "마켓" },
 ];
 
 const CATEGORY_LABEL: Record<string, string> = {
   FREE: "자유",
   EDUCATION: "교육",
   PRODUCT: "제품",
-  MARKET: "마켓"
+  MARKET: "마켓",
 };
 
 const schema = z.object({
   title: z.string().min(1, "제목을 입력해주세요."),
   category: z.string().min(1, "카테고리를 선택해주세요."),
-  content: z.string().min(1, "내용을 입력해주세요.")
+  content: z.string().min(1, "내용을 입력해주세요."),
 });
 
 type FormType = z.infer<typeof schema>;
@@ -83,17 +85,18 @@ export default function ShampooRoomDetailModal({
   isOpen,
   onClose,
   shampooRoom,
-  onRefresh
+  onRefresh,
 }: ShampooRoomDetailModalProps) {
   const dialog = useDialog();
 
   const detailQuery = useGetShampooRoomByIdQuery(shampooRoom.id, {
-    enabled: isOpen
+    enabled: isOpen,
   });
   const commentsQuery = useGetShampooRoomCommentsQuery(
     { shampooRoomId: shampooRoom.id },
-    { enabled: isOpen }
+    { enabled: isOpen },
   );
+  const commentId = detailId(useDetailParams(), "commentId");
   const detail = detailQuery.data;
   const commentCount =
     commentsQuery.data?.dataCount ?? shampooRoom.commentCount;
@@ -102,7 +105,7 @@ export default function ShampooRoomDetailModal({
   const deleteMutation = useDeleteShampooRoomMutation();
   const deleteCommentMutation = useDeleteShampooRoomCommentMutation();
   const [deletingCommentId, setDeletingCommentId] = useState<number | null>(
-    null
+    null,
   );
 
   const form = useForm<FormType>({
@@ -110,8 +113,8 @@ export default function ShampooRoomDetailModal({
     defaultValues: {
       title: shampooRoom.title,
       category: shampooRoom.category,
-      content: shampooRoom.content
-    }
+      content: shampooRoom.content,
+    },
   });
 
   useEffect(() => {
@@ -119,7 +122,7 @@ export default function ShampooRoomDetailModal({
       form.reset({
         title: detail.title,
         category: detail.category,
-        content: detail.content
+        content: detail.content,
       });
     }
   }, [detail, form]);
@@ -134,7 +137,7 @@ export default function ShampooRoomDetailModal({
         id: shampooRoom.id,
         title: form.getValues("title"),
         category: form.getValues("category") as ShampooRoomCategory,
-        content: form.getValues("content")
+        content: form.getValues("content"),
       });
       toast.success("게시글을 수정했습니다.");
       detailQuery.refetch();
@@ -165,7 +168,7 @@ export default function ShampooRoomDetailModal({
         setDeletingCommentId(shampooRoomsCommentId);
         await deleteCommentMutation.mutateAsync({
           shampooRoomId: shampooRoom.id,
-          shampooRoomsCommentId
+          shampooRoomsCommentId,
         });
         toast.success("댓글을 삭제했습니다.");
         await commentsQuery.refetch();
@@ -176,7 +179,7 @@ export default function ShampooRoomDetailModal({
         setDeletingCommentId(null);
       }
     },
-    [dialog, deleteCommentMutation, shampooRoom.id, commentsQuery, onRefresh]
+    [dialog, deleteCommentMutation, shampooRoom.id, commentsQuery, onRefresh],
   );
 
   return (
@@ -352,6 +355,15 @@ export default function ShampooRoomDetailModal({
 
             <div className="h-px bg-border" />
 
+            {commentId &&
+              !commentsQuery.isLoading &&
+              !hasComment(commentsQuery.data?.dataList, commentId) && (
+                <p role="status">
+                  {commentsQuery.isError
+                    ? "댓글을 불러올 수 없습니다."
+                    : "해당 댓글을 찾을 수 없습니다."}
+                </p>
+              )}
             <ShampooRoomCommentsSection
               comments={commentsQuery.data?.dataList ?? []}
               totalCount={commentCount}
@@ -370,7 +382,7 @@ export default function ShampooRoomDetailModal({
 function StatChip({
   icon,
   value,
-  label
+  label,
 }: {
   icon: React.ReactNode;
   value: number;
@@ -459,7 +471,7 @@ function ShampooRoomCommentsSection({
   totalCount,
   isLoading,
   deletingCommentId,
-  onDeleteComment
+  onDeleteComment,
 }: {
   comments: IShampooRoomComment[];
   totalCount: number;
@@ -514,7 +526,7 @@ function ShampooRoomCommentsSection({
                   className={cn(
                     "px-4 py-3",
                     i !== comment.replies.length - 1 &&
-                      "border-b border-border/50"
+                      "border-b border-border/50",
                   )}
                 >
                   <div className="flex items-start gap-2.5">
@@ -542,7 +554,7 @@ function CommentCard({
   comment,
   deletingCommentId,
   onDeleteComment,
-  isReply = false
+  isReply = false,
 }: {
   comment: IShampooRoomComment | IShampooRoomReply;
   deletingCommentId: number | null;
@@ -556,13 +568,13 @@ function CommentCard({
   const isDeleted = Boolean(comment.deletedAt);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div id={`comment-${comment.id}`} className="flex flex-col gap-2">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-start gap-2.5 min-w-0">
           <div
             className={cn(
               "rounded-full bg-secondary-background text-secondary-foreground flex items-center justify-center font-bold flex-shrink-0",
-              isReply ? "w-7 h-7 text-xs" : "w-8 h-8 text-sm"
+              isReply ? "w-7 h-7 text-xs" : "w-8 h-8 text-sm",
             )}
           >
             {name.slice(0, 1)}
@@ -572,6 +584,7 @@ function CommentCard({
               <span className="text-sm font-medium text-foreground">
                 {name}
               </span>
+              <CommentLink id={comment.id} />
               {comment.isSecret && (
                 <span className="inline-flex items-center rounded-md bg-muted px-1.5 py-0.5 text-xs text-foreground-weak">
                   비밀

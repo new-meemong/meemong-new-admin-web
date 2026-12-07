@@ -1,4 +1,5 @@
 "use client";
+import { detailId, useDetailParams, selectPost } from "@/lib/detail-url";
 
 import useContentSearchInput, {
   getContentSearchQuery,
@@ -25,7 +26,7 @@ import { formatDate } from "@/utils/date";
 import { formatPrice } from "@/utils/price";
 import useContentsCursorPagination from "@/components/features/contents/hooks/useContentsCursorPagination";
 import { useGetHairConsultationsQuery } from "@/queries/hairConsultations";
-import { useModal } from "@/components/shared/modal/useModal";
+import { useGetHairConsultationByIdQuery } from "@/queries/hairConsultations";
 
 type HairConsultationSearchParams = {
   searchType: HairConsultationSearchType | "USER_ID";
@@ -132,10 +133,7 @@ interface HairConsultationContentProps {
 export default function HairConsultationContent({
   className,
 }: HairConsultationContentProps) {
-  const modal = useModal();
-  const [selected, setSelected] = useState<IHairConsultationListItem | null>(
-    null,
-  );
+  const postId = detailId(useDetailParams(), "postId");
   const [searchParams, setSearchParams] =
     useState<HairConsultationSearchParams>(DEFAULT_SEARCH_PARAMS);
   const [submittedSearchParams, setSubmittedSearchParams] =
@@ -219,18 +217,19 @@ export default function HairConsultationContent({
     [],
   );
 
-  const handleClickRow = useCallback(
-    (row: Row<IHairConsultationListItem>) => {
-      setSelected(row.original);
-      modal.open();
-    },
-    [modal],
-  );
+  const listed = dataList?.find((row) => row.id === postId);
+  const linked = useGetHairConsultationByIdQuery(postId ?? 0, {
+    enabled: Boolean(postId && !listed),
+  });
+  const selected = listed ?? linked.data;
+
+  const handleClickRow = useCallback((row: Row<IHairConsultationListItem>) => {
+    selectPost(row.original.id);
+  }, []);
 
   const handleClose = useCallback(() => {
-    modal.close();
-    setSelected(null);
-  }, [modal]);
+    selectPost(null);
+  }, []);
 
   return (
     <div
@@ -278,9 +277,20 @@ export default function HairConsultationContent({
         onSizeChange={handleSizeChange}
       />
 
+      {postId && !selected && (
+        <p role="status">
+          {linked.isError
+            ? "상세를 불러올 수 없습니다."
+            : linked.isFetching
+              ? "상세를 불러오는 중…"
+              : "해당 게시물을 찾을 수 없습니다."}{" "}
+          <button onClick={handleClose}>닫기</button>
+        </p>
+      )}
       {selected && (
         <HairConsultationDetailModal
-          isOpen={modal.isOpen}
+          key={postId}
+          isOpen
           onClose={handleClose}
           item={selected}
           onRefresh={() => getHairConsultationsQuery.refetch()}

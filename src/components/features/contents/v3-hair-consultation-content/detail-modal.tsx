@@ -1,4 +1,6 @@
 "use client";
+import { updateDetail } from "@/lib/detail-url";
+
 import { ApiError } from "@/apis/core";
 import { useState } from "react";
 import { Modal } from "@/components/shared/modal";
@@ -35,10 +37,12 @@ import V3ConsultationAnswers, { V3AnswerDetailPanel } from "./answers";
 export default function V3ConsultationDetailModal({
   id,
   initialAnswerId,
+  linkAnswers,
   onClose,
 }: {
   id: number;
   initialAnswerId?: number;
+  linkAnswers?: boolean;
   onClose: () => void;
 }) {
   const query = useV3Consultation(id);
@@ -72,7 +76,8 @@ export default function V3ConsultationDetailModal({
       />
       {query.data && !query.isError && (
         <ConsultationDetail
-          key={`${id}:${initialAnswerId ?? ""}`}
+          key={id}
+          linkAnswers={linkAnswers}
           detail={query.data}
           initialAnswerId={initialAnswerId}
         />
@@ -83,18 +88,23 @@ export default function V3ConsultationDetailModal({
 function ConsultationDetail({
   detail,
   initialAnswerId,
+  linkAnswers,
 }: {
   detail: V3ConsultationDetail;
   initialAnswerId?: number;
+  linkAnswers?: boolean;
 }) {
   const actions = useV3ConsultationActions(detail.id);
   const [confirmHide, setConfirmHide] = useState(false);
   const [editBase, setEditBase] = useState<V3ConsultationDetail | null>(null);
   const [draft, setDraft] = useState<V3ConsultationEditable | null>(null);
   const [message, setMessage] = useState("");
-  const [answerId, setAnswerId] = useState<number | null>(
+  const [localAnswerId, setLocalAnswerId] = useState<number | null>(
     initialAnswerId ?? null,
   );
+  const answerId = linkAnswers ? (initialAnswerId ?? null) : localAnswerId;
+  const setAnswerId = (id: number | null) =>
+    linkAnswers ? updateDetail({ answerId: id }) : setLocalAnswerId(id);
   const busy = actions.update.isPending || actions.hide.isPending;
   const values = draft ?? detail;
   async function save() {

@@ -1,4 +1,5 @@
 "use client";
+import { detailId, useDetailParams, selectPost } from "@/lib/detail-url";
 
 import useContentSearchInput from "../hooks/useContentSearchInput";
 
@@ -8,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { formatDate } from "@/utils/date";
 import CommonPagination from "@/components/shared/common-pagination";
 import CommonTable from "@/components/shared/common-table";
-import { useModal } from "@/components/shared/modal/useModal";
+import { useGetShampooRoomByIdQuery } from "@/queries/shampooRooms";
 import { useGetShampooRoomsQuery } from "@/queries/shampooRooms";
 import { IShampooRoom, ShampooRoomCategory } from "@/models/shampooRooms";
 import ShampooRoomDetailModal from "@/components/features/contents/contents-detail-modal/shampoo-room-detail-modal";
@@ -99,9 +100,7 @@ interface ShampooRoomContentProps {
 export default function ShampooRoomContent({
   className,
 }: ShampooRoomContentProps) {
-  const modal = useModal();
-  const [selectedShampooRoom, setSelectedShampooRoom] =
-    useState<IShampooRoom | null>(null);
+  const postId = detailId(useDetailParams(), "postId");
   const [userId, setUserId] = useState("");
   const [submittedUserId, setSubmittedUserId] = useState("");
   const searchInputProps = useContentSearchInput("USER_ID", userId);
@@ -153,18 +152,19 @@ export default function ShampooRoomContent({
     resetPagination();
   }, [resetPagination]);
 
-  const handleClickRow = useCallback(
-    (row: Row<IShampooRoom>) => {
-      setSelectedShampooRoom(row.original);
-      modal.open();
-    },
-    [modal],
-  );
+  const listed = dataList?.find((row) => row.id === postId);
+  const linked = useGetShampooRoomByIdQuery(postId ?? 0, {
+    enabled: Boolean(postId && !listed),
+  });
+  const selectedShampooRoom = listed ?? linked.data;
+
+  const handleClickRow = useCallback((row: Row<IShampooRoom>) => {
+    selectPost(row.original.id);
+  }, []);
 
   const handleClose = useCallback(() => {
-    modal.close();
-    setSelectedShampooRoom(null);
-  }, [modal]);
+    selectPost(null);
+  }, []);
 
   return (
     <div className={cn("shampoo-room-content flex flex-col gap-4", className)}>
@@ -211,9 +211,20 @@ export default function ShampooRoomContent({
         onSizeChange={handleSizeChange}
       />
 
+      {postId && !selectedShampooRoom && (
+        <p role="status">
+          {linked.isError
+            ? "상세를 불러올 수 없습니다."
+            : linked.isFetching
+              ? "상세를 불러오는 중…"
+              : "해당 게시물을 찾을 수 없습니다."}{" "}
+          <button onClick={handleClose}>닫기</button>
+        </p>
+      )}
       {selectedShampooRoom && (
         <ShampooRoomDetailModal
-          isOpen={modal.isOpen}
+          key={postId}
+          isOpen
           onClose={handleClose}
           shampooRoom={selectedShampooRoom}
           onRefresh={() => getShampooRoomsQuery.refetch()}

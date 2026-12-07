@@ -2,15 +2,13 @@
 
 import { ColumnDef, Row } from "@tanstack/react-table";
 import CommonPagination, {
-  CommonPaginationProps
+  CommonPaginationProps,
 } from "@/components/shared/common-pagination";
 import React, { useCallback, useMemo, useState } from "react";
 
 import { DEFAULT_PAGINATION } from "@/components/shared/common-pagination/contants";
 import AnnouncementDetailModal from "@/components/features/contents/contents-detail-modal/announcement-detail-modal";
-import {
-  IBeautyApplicationImage,
-} from "@/models/beautyApplicationImages";
+import { IBeautyApplicationImage } from "@/models/beautyApplicationImages";
 import ImageTable from "@/components/shared/image-table";
 import ImageSwiper from "@/components/shared/image-swiper";
 import { IContents } from "@/models/contents";
@@ -36,7 +34,7 @@ function BeautyApplicationImagesTable({
   pageSize = 10,
   onPageChange,
   onSizeChange,
-  onRefresh
+  onRefresh,
 }: BeautyApplicationImagesTableProps) {
   const detailModal = useModal();
   const deleteBeautyApplicationImageMutation =
@@ -52,24 +50,24 @@ function BeautyApplicationImagesTable({
         id: image.id,
         src: image.image,
         title: `${image.userInfo.displayName} · ${image.beautyApplicationInfo.title}`,
-        deletable: true
+        deletable: true,
       })),
-    [data]
+    [data],
   );
 
   const columns: ColumnDef<IBeautyApplicationImage>[] = [
     {
       accessorKey: "id",
-      header: "No"
+      header: "No",
     },
     {
       accessorKey: "image",
-      header: "이미지"
+      header: "이미지",
     },
     {
       accessorKey: "userInfo",
-      header: "회원"
-    }
+      header: "회원",
+    },
   ];
 
   const handleClickRow = useCallback(
@@ -80,26 +78,28 @@ function BeautyApplicationImagesTable({
         id: beautyApplicationImage.beautyApplicationInfo.beautyApplicationId,
         userInfo: {
           userId: beautyApplicationImage.userInfo.userId,
-          displayName: beautyApplicationImage.userInfo.displayName
+          displayName: beautyApplicationImage.userInfo.displayName,
         },
         isPremium: 0,
         createdAt: beautyApplicationImage.createdAt,
         deletedAt: "",
-        description: beautyApplicationImage.beautyApplicationInfo.title
+        description: beautyApplicationImage.beautyApplicationInfo.title,
       });
       detailModal.open();
     },
-    [detailModal]
+    [detailModal],
   );
 
   const handleOpenImagePreview = useCallback(
     (imageId: number) => {
-      const nextIndex = previewImages.findIndex((image) => image.id === imageId);
+      const nextIndex = previewImages.findIndex(
+        (image) => image.id === imageId,
+      );
       if (nextIndex < 0) return;
       setPreviewImageIndex(nextIndex);
       setIsImagePreviewOpen(true);
     },
-    [previewImages]
+    [previewImages],
   );
 
   const handleDeletePreviewImage = useCallback(
@@ -110,7 +110,9 @@ function BeautyApplicationImagesTable({
       }
 
       try {
-        const confirmed = window.confirm("해당 모집공고 이미지를 삭제하시겠습니까?");
+        const confirmed = window.confirm(
+          "해당 모집공고 이미지를 삭제하시겠습니까?",
+        );
         if (!confirmed) return false;
 
         await deleteBeautyApplicationImageMutation.mutateAsync(image.id);
@@ -123,7 +125,7 @@ function BeautyApplicationImagesTable({
         return false;
       }
     },
-    [deleteBeautyApplicationImageMutation, onRefresh]
+    [deleteBeautyApplicationImageMutation, onRefresh],
   );
 
   return (
@@ -137,7 +139,7 @@ function BeautyApplicationImagesTable({
           return (
             <div
               className={cn(
-                "w-full h-full relative flex cursor-pointer items-center justify-center"
+                "w-full h-full relative flex cursor-pointer items-center justify-center",
               )}
             >
               {image.image ? (
@@ -155,7 +157,7 @@ function BeautyApplicationImagesTable({
               <button
                 type="button"
                 className={cn(
-                  "absolute top-2 left-2 p-1 rounded-md bg-white/90 text-black hover:bg-white cursor-pointer"
+                  "absolute top-2 left-2 p-1 rounded-md bg-white/90 text-black hover:bg-white cursor-pointer",
                 )}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -168,7 +170,7 @@ function BeautyApplicationImagesTable({
               <div className="absolute top-2 right-2 flex flex-col gap-1">
                 <span
                   className={cn(
-                    "px-2 py-0.5 text-xs rounded-md bg-white text-black font-bold"
+                    "px-2 py-0.5 text-xs rounded-md bg-white text-black font-bold",
                   )}
                 >
                   모집공고
@@ -202,7 +204,8 @@ function BeautyApplicationImagesTable({
         <AnnouncementDetailModal
           isOpen={detailModal.isOpen}
           onClose={detailModal.close}
-          contents={selectedAnnouncement}
+          postId={selectedAnnouncement.id}
+          userId={selectedAnnouncement.userInfo?.userId}
           categoryId={"4"}
           onRefresh={onRefresh}
         />

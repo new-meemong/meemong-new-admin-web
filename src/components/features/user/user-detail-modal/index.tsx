@@ -113,7 +113,10 @@ function UserDetailModal({
         <ModalHeader>
           <div className="flex w-full items-center justify-between pr-4">
             <span className="flex items-center gap-2">
-              회원 관리 <ChevronRight /> 상세
+              회원 관리 <ChevronRight />{" "}
+              <a href={`/user?userId=${userId}`} title="회원 상세 바로가기">
+                상세 #{userId}
+              </a>
             </span>
             <div className="flex items-center gap-2">
               <Button
