@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { renderToStaticMarkup } from "react-dom/server";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -120,3 +121,39 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
     vi.unstubAllEnvs();
   }
 });
+
+it.each([
+  [undefined, "추가비용 미입력"],
+  [null, "추가비용 미입력"],
+  ["", "추가비용 없음"],
+  ["기장 추가 10,000원\n약제 변경 5,000원", "추가비용 있음"],
+] as const)(
+  "금액 아래에 추가비용(%s)을 구분해 표시한다",
+  (description, label) => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <VerificationPanel
+          menu={
+            {
+              originalPrice: 10000,
+              discountPrice: 7000,
+              extraCostDescription: description,
+            } as ITimeSaleMenu
+          }
+          onSaved={vi.fn()}
+          onReload={vi.fn()}
+          onNext={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    const price = [...host.querySelectorAll("span")].find((el) =>
+      el.textContent?.includes("7,000"),
+    );
+    const extraCost = price?.parentElement?.nextElementSibling;
+    expect(extraCost?.querySelector("strong")?.textContent).toBe(label);
+    expect(extraCost?.querySelector("p")?.textContent).toBe(
+      description || undefined,
+    );
+  },
+);

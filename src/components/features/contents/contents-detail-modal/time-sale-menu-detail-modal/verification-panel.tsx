@@ -178,6 +178,20 @@ export function VerificationPanel({
                   {formatPrice(menu.discountPrice)}
                 </span>
               </div>
+              <div className="text-sm text-gray-700">
+                <strong>
+                  {menu.extraCostDescription == null
+                    ? "추가비용 미입력"
+                    : menu.extraCostDescription === ""
+                      ? "추가비용 없음"
+                      : "추가비용 있음"}
+                </strong>
+                {menu.extraCostDescription && (
+                  <p className="whitespace-pre-wrap break-words">
+                    {menu.extraCostDescription}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </section>

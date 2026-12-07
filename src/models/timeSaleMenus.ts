@@ -106,6 +106,7 @@ export interface ITimeSaleMenu {
   naverReservationNotice: string | null;
   originalPrice: number;
   discountPrice: number;
+  extraCostDescription?: string | null;
   description: string | null;
   isActive: boolean;
   viewCount: number;
