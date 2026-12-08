@@ -97,21 +97,33 @@ function ContentsTable({
                     ? { label: "일반 → 프리미엄", at: post.premiumUpgradedAt }
                     : null;
               return (
-                <>
-                  <span className="cursor-pointer text-secondary-foreground hover:underline">
+                <div
+                  className={cn(
+                    "quick-matching-title text-center",
+                    transition &&
+                      "inline-grid w-full grid-cols-1 items-center gap-1 @min-[24rem]:grid-cols-[6rem_minmax(0,1fr)_6rem]",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "min-w-0 cursor-pointer whitespace-normal [overflow-wrap:anywhere] text-secondary-foreground hover:underline",
+                      transition && "@min-[24rem]:col-start-2",
+                    )}
+                    title={post.title}
+                  >
                     {post.title}
                   </span>
                   {transition && (
-                    <div
-                      className="text-muted-foreground"
+                    <span
+                      className="justify-self-center @min-[24rem]:justify-self-end whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900"
                       title={
                         transition.at ? formatDate(transition.at) : undefined
                       }
                     >
                       {transition.label}
-                    </div>
+                    </span>
                   )}
-                </>
+                </div>
               );
             },
             enableSorting: false,
@@ -302,12 +314,25 @@ function ContentsTable({
   }, []);
 
   return (
-    <div className={cn("contents-table-wrapper", className)} {...props}>
-      <CommonTable<IContents>
-        data={data || []}
-        columns={columns}
-        onClickRow={handleClickRow}
-      />
+    <div
+      className={cn(
+        "contents-table-wrapper [&_div:has(>.quick-matching-title)]:@container [&_div:has(>.quick-matching-title)]:w-full",
+        className,
+      )}
+      {...props}
+    >
+      <div
+        className={cn(
+          (tabId === "0" || tabId === "1") &&
+            "overflow-x-auto [&>div]:min-w-[54rem]",
+        )}
+      >
+        <CommonTable<IContents>
+          data={data || []}
+          columns={columns}
+          onClickRow={handleClickRow}
+        />
+      </div>
       <CommonPagination
         currentPage={currentPage || 1}
         pageSize={pageSize}
