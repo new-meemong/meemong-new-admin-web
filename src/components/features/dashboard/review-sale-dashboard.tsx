@@ -108,13 +108,16 @@ export default function ReviewSaleDashboard({
         </div>
         <Panel
           title="성과 추이"
-          description="노출(좌축) · 링크 클릭 · 예약 완료(우축)"
+          description="노출(좌축) · 링크 클릭 · 예약 완료 · 예약 수락 · 예약 거절 · 무응답(우축)"
         >
           <TrendChart
             data={days.map((day) => ({
               dateKST: day.dateKST,
               views: day.totals.totalViewCount,
               clicks: day.totals.totalLinkClickCount,
+              accepted: day.designer.acceptCount,
+              rejected: day.designer.rejectCount,
+              noResponse: day.designer.noResponseCount,
               reserved:
                 day.model.reservedCount + day.model.reservedOtherTimeCount,
             }))}
@@ -130,6 +133,24 @@ export default function ReviewSaleDashboard({
                 key: "reserved",
                 label: "예약 완료",
                 color: "#34b878",
+                right: true,
+              },
+              {
+                key: "accepted",
+                label: "예약 수락",
+                color: "#8b5cf6",
+                right: true,
+              },
+              {
+                key: "rejected",
+                label: "예약 거절",
+                color: "#dc2626",
+                right: true,
+              },
+              {
+                key: "noResponse",
+                label: "무응답",
+                color: "#d97706",
                 right: true,
               },
             ]}

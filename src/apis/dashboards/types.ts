@@ -163,6 +163,7 @@ export type TimeSaleDay = {
     missedRequestChat: MissedRequestChat;
     totalReservationCount: number;
     acceptCount: number;
+    noResponseCount: number;
     rejectCount: number;
     rejectCounts: Record<string, number>;
   };

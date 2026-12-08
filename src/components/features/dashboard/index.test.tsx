@@ -485,6 +485,64 @@ describe("dashboard page and query wiring", () => {
       expect(mau.splitByMonth).toBe(true);
     }
   });
+  it("plots designer outcomes on the right axis in date order", () => {
+    const latest = sales.dataList[0];
+    const earlier = {
+      ...latest,
+      dateKST: "2026-07-19",
+      designer: {
+        ...latest.designer,
+        acceptCount: 17,
+        rejectCount: 3,
+        noResponseCount: 0,
+      },
+    };
+    client.setQueryData(dashboardQueryOptions.timeSales(range).queryKey, {
+      ...sales,
+      dataCount: 2,
+      dataList: [latest, earlier],
+    });
+    render(<ReviewSaleDashboard range={range} />);
+    expect(trendChart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [
+          expect.objectContaining({
+            dateKST: earlier.dateKST,
+            accepted: 17,
+            rejected: 3,
+            noResponse: 0,
+          }),
+          expect.objectContaining({
+            dateKST: latest.dateKST,
+            accepted: 389,
+            rejected: 99,
+            noResponse: 12,
+          }),
+        ],
+        lines: [
+          expect.objectContaining({ key: "views" }),
+          expect.objectContaining({ key: "clicks" }),
+          expect.objectContaining({ key: "reserved" }),
+          expect.objectContaining({
+            key: "accepted",
+            label: "예약 수락",
+            right: true,
+          }),
+          expect.objectContaining({
+            key: "rejected",
+            label: "예약 거절",
+            right: true,
+          }),
+          expect.objectContaining({
+            key: "noResponse",
+            label: "무응답",
+            right: true,
+          }),
+        ],
+      }),
+      undefined,
+    );
+  });
   it("renders both review-sale roles and customer free-text responses", () => {
     const html = render(<ReviewSaleDashboard range={range} />);
     expect(html).toMatch(

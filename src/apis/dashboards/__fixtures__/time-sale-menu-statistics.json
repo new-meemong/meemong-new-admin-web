@@ -43,6 +43,7 @@
         },
         "totalReservationCount": 488,
         "acceptCount": 389,
+        "noResponseCount": 12,
         "rejectCount": 99,
         "rejectCounts": {
           "해당 시간에 이미 예약이 있어요": 45,
