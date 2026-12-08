@@ -46,7 +46,8 @@ const rules: DetectionRules = {
   maxScanLimit: 20,
   updatedAt: null,
 };
-const cursor = { sourceIndex: 1, afterId: 9, configHash: "fixed" };
+const afterAt = "2026-12-01T00:00:00.000Z";
+const cursor = { afterAt, sourceIndex: 1, afterId: 9, configHash: "fixed" };
 function response(
   nextCursor: DetectionResponse["nextCursor"] = null,
   found = false,
@@ -68,6 +69,16 @@ function response(
                 detailApiPath: "/api/v1/admins/users/5",
               },
             ],
+          },
+        ]
+      : [],
+    recordList: found
+      ? [
+          {
+            userId: 5,
+            tableName: "DesignerInfos",
+            recordId: 1,
+            sortAt: afterAt,
           },
         ]
       : [],
@@ -134,16 +145,64 @@ beforeEach(() => {
       }
       if (
         path.endsWith("/preview") &&
-        Object.keys(body).some(
-          (key) =>
-            ![
-              "fieldList",
-              "phraseList",
-              "scanLimit",
-              "cursor",
-              "__limit",
-            ].includes(key),
-        )
+        ((body.sort !== undefined && body.sort !== "latest") ||
+          (body.scanLimit !== undefined &&
+            (!Number.isInteger(body.scanLimit) ||
+              body.scanLimit < 1 ||
+              body.scanLimit > 2000)) ||
+          (body.__limit !== undefined &&
+            (!Number.isInteger(body.__limit) ||
+              body.__limit < 1 ||
+              body.__limit > 100)) ||
+          (body.fieldList !== undefined &&
+            (!Array.isArray(body.fieldList) ||
+              !body.fieldList.length ||
+              new Set(body.fieldList).size !== body.fieldList.length ||
+              body.fieldList.some(
+                (f: string) => !rules.availableFieldList.includes(f),
+              ))) ||
+          (body.phraseList !== undefined &&
+            (!Array.isArray(body.phraseList) ||
+              !body.phraseList.length ||
+              body.phraseList.length > 100 ||
+              body.phraseList.some(
+                (v: string) =>
+                  typeof v !== "string" ||
+                  v.length > 100 ||
+                  !v.normalize("NFKC").replace(/[\s\p{P}\p{Cf}]/gu, ""),
+              ))) ||
+          (body.cursor != null &&
+            (body.cursor.configHash !== cursor.configHash ||
+              !Number.isSafeInteger(body.cursor.afterId) ||
+              body.cursor.afterId < (body.sort ? 1 : 0) ||
+              !Number.isInteger(body.cursor.sourceIndex) ||
+              body.cursor.sourceIndex < 0 ||
+              body.cursor.sourceIndex >= 2 ||
+              Object.keys(body.cursor).some(
+                (k) =>
+                  ![
+                    "configHash",
+                    "afterId",
+                    "sourceIndex",
+                    ...(body.sort ? ["afterAt"] : []),
+                  ].includes(k),
+              ) ||
+              (body.sort &&
+                (typeof body.cursor.afterAt !== "string" ||
+                  !Number.isFinite(Date.parse(body.cursor.afterAt)) ||
+                  new Date(body.cursor.afterAt).toISOString() !==
+                    body.cursor.afterAt)))) ||
+          Object.keys(body).some(
+            (key) =>
+              ![
+                "fieldList",
+                "phraseList",
+                "scanLimit",
+                "cursor",
+                "__limit",
+                "sort",
+              ].includes(key),
+          ))
       ) {
         return json(
           {
@@ -215,9 +274,11 @@ it("continues an empty page, pins server rules in order, merges candidates and c
     phraseList: rules.phraseList,
     scanLimit: 17,
     cursor: null,
+    sort: "latest",
   });
   expect(requests[1].body).toMatchObject({
     cursor,
+    sort: "latest",
     ...response().appliedRules,
   });
   expect(host.textContent).toContain("검사 51개");
@@ -447,16 +508,27 @@ it("shows the server's nested validation message when settings cannot be saved",
 });
 
 it("orders accounts by exact join date or first discovery and remembers the selection", async () => {
-  const first = response(cursor, true);
+  const first = response(
+    { sourceIndex: 1, afterId: 9, configHash: "fixed" },
+    true,
+  );
   const last = response(null, true);
   last.dataList = [
     { ...last.dataList[0], userId: 7, userDisplayName: "다음계정" },
     ...last.dataList,
   ];
+  delete first.recordList;
+  delete last.recordList;
   const batches = [first, last];
   preview = async () => json(batches.shift());
   await mount();
+  await legacy();
   await click("조사 시작");
+  expect(
+    calls
+      .filter((c) => c.path.endsWith("/preview"))
+      .every((c) => !("sort" in c.body)),
+  ).toBe(true);
   const sort = () =>
     host.querySelector<HTMLSelectElement>('select[aria-label="계정 정렬"]')!;
   const accounts = () =>
@@ -477,5 +549,98 @@ it("orders accounts by exact join date or first discovery and remembers the sele
   expect(accounts()).toEqual(["#7", "#5"]);
   await act(async () => root.render(null));
   await mount();
+  await legacy();
+  preview = async () => json(last);
+  await click("조사 시작");
   expect(sort().value).toBe("discovered");
+});
+
+async function legacy() {
+  const select = host.querySelector<HTMLSelectElement>(
+    'select[aria-label="조사 정렬"]',
+  )!;
+  await act(async () => {
+    select.value = "legacy";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+it("renders interleaved posts from the same account in server order with only that post's evidence", async () => {
+  const result = response(null, true);
+  const user = result.dataList[0];
+  const evidence = user.evidenceList[0];
+  user.evidenceList.push({
+    ...evidence,
+    tableName: "BeautyApplications",
+    field: "BeautyApplications.title",
+    text: "다른 글",
+  });
+  result.dataList.push({
+    ...user,
+    userId: 7,
+    userDisplayName: "중간계정",
+    evidenceList: [{ ...evidence, recordId: 2 }],
+  });
+  const record = result.recordList![0];
+  result.recordList = [
+    { ...record, tableName: "BeautyApplications" },
+    { ...record, userId: 7, recordId: 2 },
+    record,
+  ];
+  preview = async () => json(result);
+  await mount();
+  await click("조사 시작");
+  expect(
+    [...host.querySelectorAll("span.text-xs")]
+      .map((n) => n.textContent)
+      .filter((t) => t?.startsWith("#")),
+  ).toEqual(["#5", "#7", "#5"]);
+  expect(calls.some((c) => c.path.endsWith("/withdrawal-history"))).toBe(false);
+  await click("근거 보기");
+  expect(host.querySelector("aside")?.textContent).toContain("다른 글");
+  expect(host.querySelector("aside")?.textContent).not.toContain(
+    "인스타로 문의",
+  );
+});
+
+it.each(["missing", "unmatched", "owner", "conflict"])(
+  "stops on an inconsistent latest response (%s)",
+  async (kind) => {
+    const batch = response(null, true);
+    if (kind === "missing") delete batch.recordList;
+    else if (kind === "unmatched") batch.recordList![0].recordId = 99;
+    else {
+      batch.recordList![0].userId = 7;
+      if (kind === "conflict")
+        batch.dataList.push({ ...batch.dataList[0], userId: 7 });
+    }
+    preview = async () => json(batch);
+    await mount();
+    await click("조사 시작");
+    expect(host.textContent).toContain(
+      "기존 검색순으로 새 조사를 시작해주세요",
+    );
+    expect(host.textContent).not.toContain("같은 조건으로 재시도");
+  },
+);
+
+it("starts from the first page when switching the order of a paused scan", async () => {
+  let resolve!: (r: Response) => void;
+  preview = () =>
+    new Promise((done) => {
+      resolve = done;
+    });
+  await mount();
+  await click("조사 시작");
+  await click("일시정지");
+  await act(async () => resolve(json(response(cursor, true))));
+  await settle();
+  expect(host.textContent).toContain("이어서 조사");
+  await legacy();
+  expect(host.textContent).not.toContain("이어서 조사");
+  preview = async () => json(response());
+  await click("새 조사 시작");
+  await click("새 조사");
+  const last = calls.filter((c) => c.path.endsWith("/preview")).at(-1)!.body;
+  expect(last.cursor).toBeNull();
+  expect(last).not.toHaveProperty("sort");
 });

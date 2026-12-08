@@ -12,6 +12,7 @@ export type DetectionRules = DetectionConditions & {
 export type DetectionCursor = {
   sourceIndex: number;
   afterId: number;
+  afterAt?: string;
   configHash: string;
 };
 export type DetectionEvidence = {
@@ -30,13 +31,24 @@ export type DetectionCandidate = {
   userRole: number;
   evidenceList: DetectionEvidence[];
 };
+export type DetectionRecord = {
+  userId: number;
+  tableName: string;
+  recordId: number;
+  sortAt: string;
+};
+export const detectionRecordKey = (
+  record: Pick<DetectionRecord, "tableName" | "recordId">,
+) => JSON.stringify([record.tableName, record.recordId]);
 export type DetectionRequest = Partial<DetectionConditions> & {
   scanLimit?: number;
+  sort?: "latest";
   cursor?: DetectionCursor | null;
 };
 export type DetectionResponse = {
   dataList: DetectionCandidate[];
   dataCount: number;
+  recordList?: DetectionRecord[];
   scannedRecordCount: number;
   nextCursor: DetectionCursor | null;
   isPartial: boolean;

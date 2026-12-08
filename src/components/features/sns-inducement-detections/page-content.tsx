@@ -5,7 +5,9 @@ import type {
   DetectionCandidate,
   DetectionConditions,
   DetectionEvidence,
+  DetectionRecord,
 } from "@/apis/snsInducementDetections";
+import { detectionRecordKey } from "@/apis/snsInducementDetections";
 import type { ContentDetailTarget } from "@/models/content-detail";
 import {
   useDetectionInvestigation,
@@ -41,6 +43,9 @@ const statuses = {
   complete: "조사 완료",
 };
 const roleLabel = (role: number) => USER_TYPE_MAP[role] ?? `회원 유형 ${role}`;
+type ResultRow = DetectionCandidate & { record?: DetectionRecord };
+const rowKey = (row: ResultRow) =>
+  row.record ? detectionRecordKey(row.record) : String(row.userId);
 const noop = () => {};
 function EvidenceText({ evidence }: { evidence: DetectionEvidence }) {
   const ranges = useMemo(
@@ -73,7 +78,8 @@ export default function DetectionPageContent() {
   const investigation = useDetectionInvestigation();
   const [temporary, setTemporary] = useState<DetectionConditions | null>(null);
   const [editor, setEditor] = useState<"shared" | "temporary" | null>(null);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [latest, setLatest] = useState(true);
+  const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<ContentDetailTarget | null>(null);
   const [userId, setUserId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
@@ -88,9 +94,31 @@ export default function DetectionPageContent() {
       investigation.status === "paused",
   );
   const conditions = temporary ?? rules.data;
+  const showLatest =
+    investigation.status === "idle" ? latest : investigation.latest;
+  const rows = useMemo<ResultRow[]>(() => {
+    if (!showLatest) return investigation.candidates;
+    const byRecord = new Map<string, ResultRow>();
+    for (const user of investigation.candidates) {
+      for (const evidence of user.evidenceList) {
+        const key = detectionRecordKey(evidence);
+        const row = byRecord.get(key);
+        if (row) row.evidenceList.push(evidence);
+        else byRecord.set(key, { ...user, evidenceList: [evidence] });
+      }
+    }
+    const seen = new Set<string>();
+    return investigation.records.flatMap((record) => {
+      const key = detectionRecordKey(record);
+      if (seen.has(key)) return [];
+      seen.add(key);
+      const row = byRecord.get(key);
+      return row ? [{ ...row, record }] : [];
+    });
+  }, [showLatest, investigation.candidates, investigation.records]);
   const filtered = useMemo(
     () =>
-      investigation.candidates.filter((candidate) => {
+      rows.filter((candidate) => {
         if (
           !`${candidate.userDisplayName} ${candidate.userId}`
             .toLowerCase()
@@ -106,12 +134,10 @@ export default function DetectionPageContent() {
             (!phrase || evidence.matchedPhraseList.includes(phrase)),
         );
       }),
-    [investigation.candidates, search, category, phrase, rules.data],
+    [rows, search, category, phrase, rules.data],
   );
-  const ordering = useCandidateOrder(filtered);
-  const selectedUser = investigation.candidates.find(
-    (candidate) => candidate.userId === selected,
-  );
+  const ordering = useCandidateOrder(showLatest ? [] : filtered);
+  const selectedUser = rows.find((candidate) => rowKey(candidate) === selected);
   const resultPhrases = [
     ...new Set(
       investigation.candidates.flatMap((candidate) =>
@@ -121,7 +147,25 @@ export default function DetectionPageContent() {
       ),
     ),
   ];
-  const columns: ColumnDef<DetectionCandidate>[] = [
+  const columns: ColumnDef<ResultRow>[] = [
+    ...(showLatest
+      ? [
+          {
+            id: "record",
+            header: "탐지 글",
+            cell: ({ row }: { row: { original: ResultRow } }) => (
+              <span>
+                {row.original.evidenceList
+                  .map((item) => FIELD_LABELS[item.field] ?? item.field)
+                  .join(" · ")}{" "}
+                #{row.original.record?.recordId}
+                <br />
+                {new Date(row.original.record!.sortAt).toLocaleString("ko-KR")}
+              </span>
+            ),
+          },
+        ]
+      : []),
     {
       accessorKey: "userDisplayName",
       header: "계정",
@@ -180,7 +224,7 @@ export default function DetectionPageContent() {
         <Button
           size="sm"
           variant="outline"
-          onClick={() => setSelected(row.original.userId)}
+          onClick={() => setSelected(rowKey(row.original))}
         >
           근거 보기
         </Button>
@@ -210,6 +254,7 @@ export default function DetectionPageContent() {
     await investigation.start(
       conditions,
       Math.min(rules.data.scanLimit, rules.data.maxScanLimit),
+      latest,
     );
   }
   const validation =
@@ -285,6 +330,19 @@ export default function DetectionPageContent() {
               .join(" · ")}{" "}
             · {conditions.fieldList.length}개 필드
           </p>
+          <label className="text-sm">
+            조사 정렬{" "}
+            <select
+              className="rounded-md border p-2"
+              aria-label="조사 정렬"
+              disabled={running || confirmingStart}
+              value={latest ? "latest" : "legacy"}
+              onChange={(e) => setLatest(e.target.value === "latest")}
+            >
+              <option value="latest">최신순</option>
+              <option value="legacy">기존 검색순</option>
+            </select>
+          </label>
           <details className="text-sm">
             <summary className="cursor-pointer">
               키워드 {conditions.phraseList.length}개 보기
@@ -319,18 +377,19 @@ export default function DetectionPageContent() {
                 {investigation.pausing ? "현재 요청 후 정지…" : "일시정지"}
               </Button>
             )}
-            {(investigation.status === "paused" ||
-              (investigation.status === "failed" &&
-                investigation.retryable)) && (
-              <Button
-                variant="outline"
-                onClick={() => void investigation.resume()}
-              >
-                {investigation.status === "failed"
-                  ? "같은 조건으로 재시도"
-                  : "이어서 조사"}
-              </Button>
-            )}
+            {latest === investigation.latest &&
+              (investigation.status === "paused" ||
+                (investigation.status === "failed" &&
+                  investigation.retryable)) && (
+                <Button
+                  variant="outline"
+                  onClick={() => void investigation.resume()}
+                >
+                  {investigation.status === "failed"
+                    ? "같은 조건으로 재시도"
+                    : "이어서 조사"}
+                </Button>
+              )}
             <span className="text-xs text-muted-foreground">
               검사 단위{" "}
               {rules.data &&
@@ -370,7 +429,8 @@ export default function DetectionPageContent() {
         {investigation.appliedRules && (
           <details className="text-xs">
             <summary className="cursor-pointer">
-              현재 결과에 적용된 조건
+              현재 결과에 적용된 조건 ·{" "}
+              {investigation.latest ? "최신순" : "기존 검색순"}
             </summary>
             <p className="mt-2 break-words">
               필드:{" "}
@@ -434,20 +494,22 @@ export default function DetectionPageContent() {
             </option>
           ))}
         </select>
-        <select
-          aria-label="계정 정렬"
-          className="rounded-md border p-2 text-sm"
-          value={ordering.order}
-          onChange={(event) => {
-            ordering.selectOrder(
-              event.target.value === "discovered" ? "discovered" : "joined",
-            );
-            setPage(1);
-          }}
-        >
-          <option value="joined">최근 가입순</option>
-          <option value="discovered">새로 발견한 순</option>
-        </select>
+        {!showLatest && (
+          <select
+            aria-label="계정 정렬"
+            className="rounded-md border p-2 text-sm"
+            value={ordering.order}
+            onChange={(event) => {
+              ordering.selectOrder(
+                event.target.value === "discovered" ? "discovered" : "joined",
+              );
+              setPage(1);
+            }}
+          >
+            <option value="joined">최근 가입순</option>
+            <option value="discovered">새로 발견한 순</option>
+          </select>
+        )}
         {ordering.loading && <span role="status">가입일 확인 중…</span>}
         {ordering.missing && (
           <span className="text-sm text-muted-foreground">
@@ -458,7 +520,8 @@ export default function DetectionPageContent() {
           </span>
         )}
         <span className="text-sm text-muted-foreground">
-          {filtered.length}명
+          {filtered.length}
+          {showLatest ? "건" : "명"}
         </span>
       </div>
       <div className="flex flex-col xl:flex-row gap-5 items-start">
@@ -466,12 +529,20 @@ export default function DetectionPageContent() {
           <div className="overflow-x-auto">
             <div className="min-w-[760px]">
               <CommonTable
-                data={ordering.sorted.slice(
+                key={showLatest ? "records" : "accounts"}
+                data={(showLatest ? filtered : ordering.sorted).slice(
                   (currentPage - 1) * size,
                   currentPage * size,
                 )}
-                columns={columns}
-                onClickRow={(row) => setSelected(row.original.userId)}
+                columns={
+                  showLatest
+                    ? columns.map((column) => ({
+                        ...column,
+                        enableSorting: false,
+                      }))
+                    : columns
+                }
+                onClickRow={(row) => setSelected(rowKey(row.original))}
                 emptyMessage={
                   investigation.status === "idle"
                     ? "조사를 시작하면 검토 후보가 표시됩니다."

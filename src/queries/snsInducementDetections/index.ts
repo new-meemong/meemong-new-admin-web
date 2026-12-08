@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   snsInducementDetectionAPI,
+  detectionRecordKey,
   type DetectionCandidate,
   type DetectionConditions,
   type DetectionRequest,
+  type DetectionRecord,
 } from "@/apis/snsInducementDetections";
 import {
   detectionFailure,
@@ -31,6 +33,8 @@ export function useSaveDetectionRules() {
 export type InvestigationState = {
   status: "idle" | "running" | "paused" | "failed" | "complete";
   candidates: DetectionCandidate[];
+  latest: boolean;
+  records: DetectionRecord[];
   scanned: number;
   appliedRules: DetectionConditions | null;
   error: string;
@@ -39,6 +43,8 @@ export type InvestigationState = {
 const initial: InvestigationState = {
   status: "idle",
   candidates: [],
+  latest: true,
+  records: [],
   scanned: 0,
   appliedRules: null,
   error: "",
@@ -72,6 +78,7 @@ export function useDetectionInvestigation() {
     controller.current?.abort();
     setState((previous) => ({
       ...(fresh ? initial : previous),
+      latest: request.sort === "latest",
       status: "running",
       error: "",
       retryable: false,
@@ -89,9 +96,44 @@ export function useDetectionInvestigation() {
           abort.signal,
         );
         if (id !== execution.current) return;
+        const records = response.recordList;
+        if (current.sort === "latest") {
+          const owners = new Map(
+            Array.isArray(records)
+              ? records.map(
+                  (record) =>
+                    [detectionRecordKey(record), record.userId] as const,
+                )
+              : [],
+          );
+          const matched = new Set<string>();
+          const consistent = response.dataList.every((user) =>
+            user.evidenceList.every((item) => {
+              const key = detectionRecordKey(item);
+              matched.add(key);
+              return owners.get(key) === user.userId;
+            }),
+          );
+          if (
+            !Array.isArray(records) ||
+            owners.size !== records.length ||
+            !consistent ||
+            matched.size !== owners.size
+          ) {
+            setState((previous) => ({
+              ...previous,
+              status: "failed",
+              retryable: false,
+              error:
+                "서버의 최신순 글 목록과 탐지 근거를 확인할 수 없습니다. 기존 검색순으로 새 조사를 시작해주세요.",
+            }));
+            break;
+          }
+        }
         const complete = response.nextCursor === null;
         const paused = pauseRequested.current && !complete;
         const next: DetectionRequest = {
+          ...(current.sort && { sort: current.sort }),
           scanLimit: current.scanLimit,
           cursor: response.nextCursor,
           fieldList: [...response.appliedRules.fieldList],
@@ -101,6 +143,10 @@ export function useDetectionInvestigation() {
         canResume.current = paused;
         setState((previous) => ({
           status: complete ? "complete" : paused ? "paused" : "running",
+          latest: current.sort === "latest",
+          records: records
+            ? [...previous.records, ...records]
+            : previous.records,
           candidates: mergeCandidates(previous.candidates, response.dataList),
           scanned: previous.scanned + response.scannedRecordCount,
           appliedRules: response.appliedRules,
@@ -132,12 +178,17 @@ export function useDetectionInvestigation() {
   return {
     ...state,
     pausing,
-    start: (conditions: DetectionConditions, scanLimit: number) =>
+    start: (
+      conditions: DetectionConditions,
+      scanLimit: number,
+      latest: boolean,
+    ) =>
       run(
         {
           fieldList: [...conditions.fieldList],
           phraseList: [...conditions.phraseList],
           scanLimit,
+          ...(latest && { sort: "latest" as const }),
           cursor: null,
         },
         true,
