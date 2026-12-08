@@ -3,8 +3,10 @@ import { expect, it, vi } from "vitest";
 import { authMiddleware } from "./authMiddleware";
 import { adminReturnPath } from "@/lib/admin-return-path";
 
-it("keeps a Slack destination through the admin login check", async () => {
-  const path = "/contents?tabId=5&postId=99&commentId=12";
+it.each([
+  "/contents?tabId=5&postId=99&commentId=12",
+  "/dashboard?tab=activity&role=model&period=7",
+])("keeps %s through the admin login check", async (path) => {
   const response = await authMiddleware(
     new NextRequest(new URL(path, "https://admin.test")),
   );

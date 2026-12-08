@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useDashboardFilter } from "./dashboard-filters";
 import { useDashboardGrowthPasses } from "@/queries/dashboards";
 import type { DashboardDateRange } from "@/apis/dashboards/types";
 import { PassDetails } from "./pass-details";
@@ -22,7 +22,11 @@ export default function GrowthPassTrend({
   range: DashboardDateRange;
 }) {
   const query = useDashboardGrowthPasses(range);
-  const [period, setPeriod] = useState("all");
+  const [period, setPeriod] = useDashboardFilter("growthPeriod", "all", [
+    "all",
+    "7",
+    "30",
+  ]);
   const days = ascending(query.data?.dataList ?? []);
   const visible = period === "all" ? days : days.slice(-Number(period));
   const durations = [
@@ -65,6 +69,7 @@ export default function GrowthPassTrend({
     >
       <QueryState query={query}>
         <TrendChart
+          selectionKey="growthHidden"
           selectableLines
           height={340}
           data={series}

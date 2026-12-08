@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useDashboardFilter } from "./dashboard-filters";
 import type {
   DashboardDateRange,
   V3HairConsultationDay,
@@ -83,7 +83,11 @@ export default function HairConsultationDashboard({
   const daily = useDashboardHairConsultations(range);
   const previousDaily = useDashboardHairConsultations(previous);
   const summary = useDashboardHairConsultationSummary(range);
-  const [activity, setActivity] = useState<"all" | "deep" | "quick">("all");
+  const [activity, setActivity] = useDashboardFilter("consultation", "all", [
+    "all",
+    "deep",
+    "quick",
+  ]);
   const days = ascending(daily.data?.dataList ?? []);
   const current = hairConsultationTotals(days);
   const before = previousDaily.data

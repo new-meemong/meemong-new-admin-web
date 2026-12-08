@@ -12,6 +12,11 @@ import { parseISO } from "date-fns";
 import { ko } from "date-fns/locale";
 import type { DashboardRoleFilter } from "@/apis/dashboards/types";
 import { dateRange, kstToday, validateRange } from "./statistics";
+import { useSearchParams } from "next/navigation";
+import {
+  updateDashboardFilters,
+  useDashboardFilter,
+} from "./dashboard-filters";
 import { calendarRangeDraft } from "./calendar-range";
 import { Segments } from "./dashboard-widgets";
 import HomeDashboard from "./home-dashboard";
@@ -37,11 +42,43 @@ const sections: { value: DashboardSection; label: string }[] = [
   { value: "activity", label: "활동" },
 ];
 export default function DashboardPageContent() {
-  const [section, setSection] = useState<DashboardSection>("home");
-  const [role, setRole] = useState<DashboardRoleFilter>("all");
-  const [range, setRange] = useState(() => dateRange(30));
-  const [draft, setDraft] = useState(range);
-  const [preset, setPreset] = useState("30");
+  const [section, setSection] = useDashboardFilter<DashboardSection>(
+    "tab",
+    "home",
+    sections.map((s) => s.value),
+  );
+  const [role, setRole] = useDashboardFilter<DashboardRoleFilter>(
+    "role",
+    "all",
+    ["all", "model", "designer"],
+  );
+  const params = useSearchParams();
+  const [defaultRange] = useState(() => dateRange(30));
+  const saved = {
+    startDateKST: params?.get("start") ?? "",
+    endDateKST: params?.get("end") ?? "",
+  };
+  const valid = !validateRange(saved);
+  const range = valid ? saved : defaultRange;
+  const storedPreset = params?.get("period") ?? "";
+  const appliedPreset = !valid
+    ? "30"
+    : ["1", "7", "30", "90"].includes(storedPreset) &&
+        dateRange(Number(storedPreset), saved.endDateKST).startDateKST ===
+          saved.startDateKST
+      ? storedPreset
+      : "custom";
+  const [edited, setEdited] = useState<typeof range | null>(null);
+  const draft = edited ?? range;
+  const preset = edited ? "custom" : appliedPreset;
+  function applyRange(next: typeof range, period: string) {
+    updateDashboardFilters({
+      start: next.startDateKST,
+      end: next.endDateKST,
+      period,
+    });
+    setEdited(null);
+  }
   // Do not prerender a date-dependent max: React can retain yesterday's
   // HTML attribute during hydration even when the client computes today.
   const [today, setToday] = useState<string>();
@@ -57,10 +94,7 @@ export default function DashboardPageContent() {
   }, []);
   const error = validateRange(draft, today);
   function choosePeriod(value: string) {
-    setPreset(value);
-    const next = dateRange(Number(value));
-    setDraft(next);
-    setRange(next);
+    applyRange(dateRange(Number(value)), value);
   }
   return (
     <div className="operations-dashboard">
@@ -113,8 +147,7 @@ export default function DashboardPageContent() {
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!error) {
-                  setRange(draft);
-                  setPreset("custom");
+                  applyRange(draft, "custom");
                 }
               }}
             >
@@ -149,9 +182,8 @@ export default function DashboardPageContent() {
                     }}
                     disabled={{ after: parseISO(today ?? kstToday()) }}
                     onSelect={(selection, triggerDate) => {
-                      setPreset("custom");
-                      setDraft((current) =>
-                        calendarRangeDraft(current, selection, triggerDate),
+                      setEdited(
+                        calendarRangeDraft(draft, selection, triggerDate),
                       );
                     }}
                   />
@@ -166,8 +198,7 @@ export default function DashboardPageContent() {
                 value={draft.startDateKST}
                 max={today}
                 onChange={(event) => {
-                  setPreset("custom");
-                  setDraft({ ...draft, startDateKST: event.target.value });
+                  setEdited({ ...draft, startDateKST: event.target.value });
                 }}
               />
               <span>~</span>
@@ -177,8 +208,7 @@ export default function DashboardPageContent() {
                 value={draft.endDateKST}
                 max={today}
                 onChange={(event) => {
-                  setPreset("custom");
-                  setDraft({ ...draft, endDateKST: event.target.value });
+                  setEdited({ ...draft, endDateKST: event.target.value });
                 }}
               />
               <Button type="submit" variant="ghost" disabled={!!error}>

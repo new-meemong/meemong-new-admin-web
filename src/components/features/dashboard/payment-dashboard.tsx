@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useDashboardFilter } from "./dashboard-filters";
 import GrowthPassTrend from "./growth-pass-trend";
 import { PassDetails } from "./pass-details";
 import { KrwPaymentSection } from "./krw-payment-sections";
@@ -43,7 +43,10 @@ export function ChargeTrend({
   days: MongDay[];
   role: DashboardRoleFilter;
 }) {
-  const [period, setPeriod] = useState("all");
+  const [period, setPeriod] = useDashboardFilter("chargePeriod", "all", [
+    "all",
+    "30",
+  ]);
   // Keep the selected-period totals intact and each request within the 90-day API limit.
   const history = useDashboardMong(chargeHistoryRange(range));
   const series = chargeSeries(
@@ -90,7 +93,11 @@ export default function PaymentDashboard({
   role: DashboardRoleFilter;
 }) {
   const mong = useDashboardMong(range);
-  const [rankingBasis, setRankingBasis] = useState("mong");
+  const [rankingBasis, setRankingBasis] = useDashboardFilter(
+    "usageSort",
+    "mong",
+    ["mong", "count"],
+  );
   const days = mong.data?.dataList ?? [];
   const summary = paymentSummary(days, role);
   const charges = days.flatMap((day) => roleItems(day.chargedItems, role));
@@ -259,6 +266,7 @@ function PassPayments({ range }: { range: DashboardDateRange }) {
           )}
         />
         <TrendChart
+          selectionKey="passHidden"
           selectableLines
           data={days.map((day) => ({
             dateKST: day.dateKST,

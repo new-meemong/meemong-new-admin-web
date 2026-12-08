@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useDashboardFilter } from "./dashboard-filters";
 import type {
   DashboardDateRange,
   DashboardRoleFilter,
@@ -128,7 +128,11 @@ export function RevenueRoutes({
   days: PaymentStatisticsDay[];
   range: DashboardDateRange;
 }) {
-  const [route, setRoute] = useState<Route>("all");
+  const [route, setRoute] = useDashboardFilter<Route>("revenueRoute", "all", [
+    "all",
+    "mong",
+    "single",
+  ]);
   const { total, mong, single, singles } = revenueParts(days);
   const max = Math.max(mong.knownAmount, single.knownAmount, 1);
   const rows = [
@@ -316,9 +320,20 @@ function KrwPaymentDetail({
   days: PaymentStatisticsDay[];
   range: DashboardDateRange;
 }) {
-  const [view, setView] = useState<"daily" | "product">("daily");
-  const [category, setCategory] = useState<"all" | PaymentCategory>("all");
-  const [platform, setPlatform] = useState("all");
+  const [view, setView] = useDashboardFilter("paymentView", "daily", [
+    "daily",
+    "product",
+  ]);
+  const [category, setCategory] = useDashboardFilter<"all" | PaymentCategory>(
+    "category",
+    "all",
+    ["all", ...(Object.keys(PAYMENT_CATEGORY_LABELS) as PaymentCategory[])],
+  );
+  const [platform, setPlatform] = useDashboardFilter("platform", "all", [
+    "all",
+    "ios",
+    "android",
+  ]);
   const today = kstToday();
   const columns: PaymentCategory[] = [
     "MONG_CHARGE",

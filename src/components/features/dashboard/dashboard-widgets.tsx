@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
-import { useState, type ReactNode } from "react";
+import { useDashboardFilter } from "./dashboard-filters";
+import { type ReactNode } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -176,6 +177,7 @@ export function TrendChart({
   splitByMonth = false,
   preserveSeriesOrder = false,
   selectableLines = false,
+  selectionKey,
   unit = "",
 }: {
   data: object[];
@@ -183,20 +185,21 @@ export function TrendChart({
   height?: number;
   splitByMonth?: boolean;
   preserveSeriesOrder?: boolean;
-  selectableLines?: boolean;
+
   unit?: string;
-}) {
-  const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(() => new Set());
+} & (
+  | { selectableLines: true; selectionKey: string }
+  | { selectableLines?: false; selectionKey?: never }
+)) {
+  const [hidden, setHidden] = useDashboardFilter<string>(selectionKey, "");
+  const hiddenKeys = new Set(hidden.split(",").filter(Boolean));
   const visibleLines = selectableLines
     ? lines.filter((line) => !hiddenKeys.has(line.key))
     : lines;
   const toggleLine = (key: string) => {
-    setHiddenKeys((previous) => {
-      const next = new Set(previous);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+    if (hiddenKeys.has(key)) hiddenKeys.delete(key);
+    else hiddenKeys.add(key);
+    setHidden([...hiddenKeys].join(","));
   };
   const datedData = data as { dateKST: string; [key: string]: unknown }[];
   const months = splitByMonth
@@ -345,7 +348,7 @@ export function TrendChart({
               size="sm"
               variant="outline"
               disabled={visibleLines.length === lines.length}
-              onClick={() => setHiddenKeys(new Set())}
+              onClick={() => setHidden("")}
             >
               전체선택
             </Button>
@@ -354,9 +357,7 @@ export function TrendChart({
               size="sm"
               variant="outline"
               disabled={visibleLines.length === 0}
-              onClick={() =>
-                setHiddenKeys(new Set(lines.map((line) => line.key)))
-              }
+              onClick={() => setHidden(lines.map((line) => line.key).join(","))}
             >
               전체 해제
             </Button>

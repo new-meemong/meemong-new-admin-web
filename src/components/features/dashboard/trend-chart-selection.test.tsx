@@ -33,7 +33,14 @@ it("shows all series initially and lets each checkbox remove and restore its plo
     );
   try {
     await act(async () =>
-      root.render(<TrendChart selectableLines data={data} lines={lines} />),
+      root.render(
+        <TrendChart
+          selectableLines
+          selectionKey="growthHidden"
+          data={data}
+          lines={lines}
+        />,
+      ),
     );
     const boxes = [
       ...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),

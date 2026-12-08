@@ -1,5 +1,5 @@
-// Slack detail links can resume only on these dashboard pages after login.
+// Only the dashboard and supported detail pages can resume after login.
 export function adminReturnPath(value: string | null) {
-  if (!value || !/^\/(user|contents)(\?|$)/.test(value)) return "/dashboard";
+  if (!value || !/^\/(user|contents|dashboard)(\?|$)/.test(value)) return "/dashboard";
   return value;
 }
