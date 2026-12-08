@@ -249,6 +249,11 @@ export default function TimeSaleMenuContent({
   const [size, setSize] = useState(DEFAULT_PAGINATION.size);
 
   const summary = useVerificationSummary();
+  const verifiedMenus = useGetTimeSaleMenusQuery({
+    priceVerificationStatus: "VERIFIED",
+    page: 1,
+    size: 1,
+  });
   const [previous, setPrevious] = useState<{
     filters: TimeSaleMenuFilterParams;
     submitted: TimeSaleMenuFilterParams;
@@ -451,23 +456,28 @@ export default function TimeSaleMenuContent({
               </label>
             </React.Fragment>
           ))}
-          <SearchFormSelectBox<TimeSaleMenuFilterParams>
-            name="verification"
-            title="정가 인증"
-            value={filters.verification}
-            options={[
-              { value: "ALL", label: "전체" },
-              ...(["PENDING", "VERIFIED", "REJECTED"] as const).map(
-                (value) => ({ value, label: verificationLabels[value] }),
-              ),
-            ]}
-            onChange={({ value }) =>
-              setFilters((current) => ({
-                ...current,
-                verification: value as TimeSaleMenuFilterParams["verification"],
-              }))
-            }
-          />
+          <div className="flex items-end gap-3">
+            <SearchFormSelectBox<TimeSaleMenuFilterParams>
+              name="verification"
+              title="정가 인증"
+              value={filters.verification}
+              options={[
+                { value: "ALL", label: "전체" },
+                ...(["PENDING", "VERIFIED", "REJECTED"] as const).map(
+                  (value) => ({ value, label: verificationLabels[value] }),
+                ),
+              ]}
+              onChange={({ value }) =>
+                setFilters((current) => ({
+                  ...current,
+                  verification: value as TimeSaleMenuFilterParams["verification"],
+                }))
+              }
+            />
+            <span className="whitespace-nowrap pb-2 text-sm font-medium">
+              인증완료전체: {verifiedMenus.data ? `${verifiedMenus.data.totalCount.toLocaleString("ko-KR")}개` : "–"}
+            </span>
+          </div>
         </div>
         <fieldset className="w-full">
           <legend className="mb-2 text-sm font-medium">

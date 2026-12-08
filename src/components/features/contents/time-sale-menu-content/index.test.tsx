@@ -141,6 +141,7 @@ it("예약 수락일과 등록일을 독립적으로 적용·해제하고 예약
   );
   vi.stubEnv("NEXT_PUBLIC_API_URL", "https://example.test");
   const requests: Record<string, string>[] = [];
+  const countRequests: Record<string, string>[] = [];
   vi.stubGlobal("fetch", async (url: string) => {
     const { pathname, searchParams } = new URL(url);
     if (
@@ -149,6 +150,10 @@ it("예약 수락일과 등록일을 독립적으로 적용·해제하고 예약
       return Response.json({ data: { pendingCount: 0 } });
     }
     expect(pathname).toBe("/api/v1/admins/time-sale-menus");
+    if (searchParams.get("priceVerificationStatus") === "VERIFIED") {
+      countRequests.push(Object.fromEntries(searchParams));
+      return Response.json({ dataList: [{ id: 1 }], totalCount: 1234, page: 1, size: 1 });
+    }
     requests.push(Object.fromEntries(searchParams));
     return Response.json({
       data: { dataList: [], totalCount: 0, page: 1, size: 15 },
@@ -214,6 +219,8 @@ it("예약 수락일과 등록일을 독립적으로 적용·해제하고 예약
       { ...base, ...end },
       base,
     ]);
+    expect(countRequests).toEqual([{ priceVerificationStatus: "VERIFIED", page: "1", size: "1" }]);
+    expect(host.querySelector('select[name="verification"]')?.closest("form")?.textContent).toContain("인증완료전체: 1,234개");
     const searchType = host.querySelector<HTMLSelectElement>(
       'select[name="searchType"]',
     )!;
