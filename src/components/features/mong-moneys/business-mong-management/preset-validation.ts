@@ -16,6 +16,10 @@ export const businessMongPresetSchema = z
     mongBaseAmount: integer(1),
     mongBonusAmount: integer(0),
     supplyAmountKRW: integer(1),
+    maxRecipientUserCount: z.preprocess(
+      (value) => (value === "" ? null : value),
+      z.coerce.number().int().min(1).max(101).nullable().optional(),
+    ),
     sortOrder: integer(0),
     isHidden: z.boolean(),
   })
@@ -33,7 +37,8 @@ export function changedBusinessMongPresetFields(
   return Object.fromEntries(
     Object.entries(values).filter(
       ([key, value]) =>
-        value !== previous[key as keyof BusinessMongPresetValues],
+        (value ?? null) !==
+        (previous[key as keyof BusinessMongPresetValues] ?? null),
     ),
   );
 }

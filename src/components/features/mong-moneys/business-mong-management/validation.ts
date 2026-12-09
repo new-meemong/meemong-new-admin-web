@@ -44,7 +44,10 @@ export const distributionFormSchema = z.object({
 export function validateDistribution(
   values: z.infer<typeof distributionFormSchema>,
   balance: number,
+  staffLimit = 100,
 ) {
+  if (values.recipientList.length > staffLimit)
+    throw new Error(`직원은 최대 ${staffLimit}명까지 지정할 수 있습니다.`);
   const sum = values.recipientList.reduce(
     (total, item) => total + item.amount,
     0,
@@ -67,6 +70,10 @@ export function validateDistribution(
   };
 }
 const messages: Record<string, string> = {
+  INVALID_BUSINESS_MONG_PRESET:
+    "상품 정보와 원장님 포함 최대 인원(1~101명)을 확인해주세요.",
+  BUSINESS_MONG_RECIPIENT_LIMIT_EXCEEDED:
+    "지급 상세의 최신 한도에 맞춰 직원 명단을 조정해주세요.",
   MONG_RECIPIENT_NOT_FOUND:
     "닉네임과 전화번호가 일치하는 회원이 없습니다. 입력 정보를 확인해주세요.",
   AMBIGUOUS_MONG_RECIPIENT:
@@ -120,6 +127,7 @@ export function canReleaseBusinessMongDistributionRequest(
         "AMBIGUOUS_MONG_RECIPIENT",
         "DUPLICATE_MONG_RECIPIENT",
         "MONG_OWNER_REQUIRED",
+        "BUSINESS_MONG_RECIPIENT_LIMIT_EXCEEDED",
       ].includes(error.code ?? "")) ||
     (error.status === 409 && error.code === "NOT_ENOUGH_BUSINESS_MONG")
   )

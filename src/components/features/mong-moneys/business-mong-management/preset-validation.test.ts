@@ -23,6 +23,9 @@ describe("business mong preset input", () => {
     ).toEqual({ ...values, mongBonusAmount: 0 });
   });
   it.each([
+    { maxRecipientUserCount: 0 },
+    { maxRecipientUserCount: 102 },
+    { maxRecipientUserCount: 1.5 },
     { title: " " },
     { mongBaseAmount: 0 },
     { mongBonusAmount: -1 },

@@ -10,6 +10,7 @@ export interface BusinessMongGrantRequest {
 }
 export interface BusinessMongGrant extends BusinessMongGrantRequest {
   id: number;
+  maxRecipientUserCount?: number | null;
   distributedMongAmount: number;
   remainingMongAmount: number;
   createdAt: string;
@@ -44,6 +45,7 @@ export interface BusinessMongDistribution {
 }
 export interface BusinessMongPresetValues {
   title: string;
+  maxRecipientUserCount?: number | null;
   mongBaseAmount: number;
   mongBonusAmount: number;
   supplyAmountKRW: number;

@@ -64,13 +64,18 @@ export default function BusinessMongDistributionForm({
     useState<BusinessMongDistributionRequest | null>(null);
   const [message, setMessage] = useState("");
   const busy = useRef(false);
+  const staffLimit = (grant.maxRecipientUserCount ?? 101) - 1;
   const distributed =
     grant.distributedMongAmount > 0 || grant.remainingMongAmount <= 0;
   const locked =
     distributed || !pending.ready || !!pending.request || mutation.isPending;
   const preview = (values: DistributionForm) => {
     try {
-      const request = validateDistribution(values, grant.remainingMongAmount);
+      const request = validateDistribution(
+        values,
+        grant.remainingMongAmount,
+        staffLimit,
+      );
       setConfirmation({ ...request, requestKey: crypto.randomUUID() });
       setMessage("");
     } catch (error) {
@@ -134,11 +139,13 @@ export default function BusinessMongDistributionForm({
                 />
               </div>
               <div className="flex justify-between items-center pt-3">
-                <span>직원 {fields.length}명</span>
+                <span>
+                  직원 {fields.length}명 / 최대 {staffLimit}명
+                </span>
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={fields.length >= 100}
+                  disabled={fields.length >= staffLimit}
                   onClick={() =>
                     append({ displayName: "", phone: "", amount: 1 })
                   }

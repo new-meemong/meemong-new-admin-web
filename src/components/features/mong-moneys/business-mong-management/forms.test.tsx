@@ -102,10 +102,32 @@ afterEach(async () => {
 
 describe("business mong forms", () => {
   it.each([
+    [1, 0],
+    [3, 2],
+    [4, 3],
+    [6, 5],
+    [null, 100],
+  ])("uses the grant limit %s for staff entry", async (limit, staff) => {
+    await mount(
+      <BusinessMongDistributionForm
+        grant={{ ...grant, maxRecipientUserCount: limit }}
+        historyConfirmed={false}
+        onRefresh={vi.fn()}
+      />,
+    );
+    expect(host.textContent).toContain(`직원 0명 / 최대 ${staff}명`);
+    if (staff === 2) {
+      await flush(() => button("직원 추가").click());
+      await flush(() => button("직원 추가").click());
+    }
+    expect(button("직원 추가").disabled).toBe(staff === 0 || staff === 2);
+  });
+  it.each([
     [400, "MONG_RECIPIENT_NOT_FOUND"],
     [400, "AMBIGUOUS_MONG_RECIPIENT"],
     [400, "DUPLICATE_MONG_RECIPIENT"],
     [400, "MONG_OWNER_REQUIRED"],
+    [400, "BUSINESS_MONG_RECIPIENT_LIMIT_EXCEEDED"],
     [409, "NOT_ENOUGH_BUSINESS_MONG"],
   ])(
     "unlocks and restores the persisted distribution after %s %s",
@@ -115,11 +137,12 @@ describe("business mong forms", () => {
       vi.mocked(fetcher).mockRejectedValue(
         new ApiError("검증 실패", status as number, code as string),
       );
+      const refresh = vi.fn();
       await mount(
         <BusinessMongDistributionForm
           grant={grant}
           historyConfirmed={false}
-          onRefresh={vi.fn()}
+          onRefresh={refresh}
         />,
       );
       expect(host.querySelector("fieldset")!.disabled).toBe(true);
@@ -128,6 +151,7 @@ describe("business mong forms", () => {
         "/api/v1/admins/business-mong-grants/5/distributions",
         { method: "POST", json: request },
       );
+      expect(refresh).toHaveBeenCalledOnce();
       expect(sessionStorage.getItem(key)).toBeNull();
       expect(host.querySelector("fieldset")!.disabled).toBe(false);
       expect(
@@ -245,6 +269,7 @@ it("manages presets in a modal and refreshes the grant selector after update/cre
     {
       id: 1,
       title: "기존 상품",
+      maxRecipientUserCount: 3,
       mongBaseAmount: 100,
       mongBonusAmount: 10,
       mongAmount: 110,
@@ -258,6 +283,11 @@ it("manages presets in a modal and refreshes the grant selector after update/cre
   vi.mocked(fetcher).mockImplementation(async (url, options) => {
     if (url.includes("business-mong-presets")) {
       if (options?.method === "PUT") {
+        expect(options.json).toEqual({
+          mongBaseAmount: 200,
+          isHidden: true,
+          maxRecipientUserCount: null,
+        });
         products = products.map((product) => ({
           ...product,
           ...(options.json as object),
@@ -266,6 +296,14 @@ it("manages presets in a modal and refreshes the grant selector after update/cre
         return { data: products[0] };
       }
       if (options?.method === "POST") {
+        expect(options.json).toEqual({
+          title: "신규 상품",
+          mongBaseAmount: 300,
+          mongBonusAmount: 0,
+          supplyAmountKRW: 2000,
+          sortOrder: 0,
+          isHidden: false,
+        });
         const created = {
           ...products[0],
           ...(options.json as object),
@@ -297,6 +335,16 @@ it("manages presets in a modal and refreshes the grant selector after update/cre
       .querySelector<HTMLButtonElement>('[aria-label="기존 상품 수정"]')!
       .click(),
   );
+  const limitField = () =>
+    modal.querySelector<HTMLInputElement>('[name="maxRecipientUserCount"]')!;
+  expect(limitField().value).toBe("3");
+  await flush(() => button("새 상품").click());
+  expect(limitField().value).toBe("");
+  await flush(() =>
+    modal
+      .querySelector<HTMLButtonElement>('[aria-label="기존 상품 수정"]')!
+      .click(),
+  );
   await flush(() => button("상품 수정 저장").click());
   expect(modal.textContent).toContain("변경된 내용이 없습니다.");
   expect(
@@ -305,6 +353,7 @@ it("manages presets in a modal and refreshes the grant selector after update/cre
       .mock.calls.some(([, options]) => options?.method === "PUT"),
   ).toBe(false);
   await input("mongBaseAmount", "200", modal);
+  await input("maxRecipientUserCount", "", modal);
   await flush(() =>
     modal.querySelector<HTMLButtonElement>('[role="checkbox"]')!.click(),
   );
@@ -312,7 +361,14 @@ it("manages presets in a modal and refreshes the grant selector after update/cre
   await flush(() => {});
   expect(fetcher).toHaveBeenCalledWith(
     "/api/v1/admins/business-mong-presets/1",
-    { method: "PUT", json: { mongBaseAmount: 200, isHidden: true } },
+    {
+      method: "PUT",
+      json: {
+        mongBaseAmount: 200,
+        isHidden: true,
+        maxRecipientUserCount: null,
+      },
+    },
   );
   expect(select.value).toBe("");
   expect(select.querySelector('option[value="1"]')).toBeNull();

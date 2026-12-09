@@ -34,6 +34,7 @@ import {
 
 const defaults: BusinessMongPresetValues = {
   title: "",
+  maxRecipientUserCount: null,
   mongBaseAmount: 0,
   mongBonusAmount: 0,
   supplyAmountKRW: 0,
@@ -71,7 +72,7 @@ function BusinessMongPresetEditor({
   const [editing, setEditing] = useState<BusinessMongPreset | null>(null);
   const [message, setMessage] = useState("");
   const busy = useRef(false);
-  const form = useForm<BusinessMongPresetValues>({
+  const form = useForm({
     resolver: zodResolver(businessMongPresetSchema),
     defaultValues: defaults,
   });
@@ -93,6 +94,7 @@ function BusinessMongPresetEditor({
       mongBaseAmount: preset.mongBaseAmount,
       mongBonusAmount: preset.mongBonusAmount,
       supplyAmountKRW: preset.supplyAmountKRW,
+      maxRecipientUserCount: preset.maxRecipientUserCount ?? null,
       sortOrder: preset.sortOrder,
       isHidden: preset.isHidden,
     });
@@ -100,6 +102,8 @@ function BusinessMongPresetEditor({
   };
   const save = async (next: BusinessMongPresetValues) => {
     if (busy.current) return;
+    if (!editing && next.maxRecipientUserCount == null)
+      delete next.maxRecipientUserCount;
     const changes = editing
       ? changedBusinessMongPresetFields(editing, next)
       : next;
@@ -249,6 +253,13 @@ function BusinessMongPresetEditor({
                     enableSorting: false,
                   },
                   {
+                    accessorKey: "maxRecipientUserCount",
+                    header: "원장님 포함 최대 인원",
+                    cell: ({ row }) =>
+                      row.original.maxRecipientUserCount ?? "상품별 한도 없음",
+                    enableSorting: false,
+                  },
+                  {
                     accessorKey: "sortOrder",
                     header: "순서",
                     size: 60,
@@ -344,6 +355,15 @@ function BusinessMongPresetEditor({
                 type="number"
                 min={1}
                 max={2147483647}
+                step={1}
+              />
+              <CommonForm.Input
+                name="maxRecipientUserCount"
+                label="원장님 포함 최대 인원 (선택)"
+                placeholder="상품별 한도 없음"
+                type="number"
+                min={1}
+                max={101}
                 step={1}
               />
               <div className="mt-5">
