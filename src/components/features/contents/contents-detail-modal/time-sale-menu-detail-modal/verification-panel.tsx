@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import {
   DecisionStatus,
@@ -12,11 +14,13 @@ import { toast } from "react-toastify";
 
 const reasons = [
   ["MENU_OR_PRICE_NOT_VISIBLE", "메뉴 이름·가격이 안 보임"],
-  ["PRICE_MISMATCH", "가격 다름"],
+  ["PRICE_MISMATCH", "가격 수정필요"],
   ["NOT_NAVER_RESERVATION", "네이버 예약 화면 아님"],
   ["OWNERSHIP_UNCLEAR", "본인 메뉴 확인 불가"],
   ["DIFFERENT_TREATMENT", "다른 시술"],
   ["NAVER_PRICE_CHANGED", "네이버 가격 바뀜"],
+  ["NOT_CHEAPER_THAN_NAVER", "네이버보다 저렴하지 않음"],
+  ["CUSTOM", "직접 입력"],
 ] as const;
 
 function httpUrl(value?: string | null) {
@@ -45,6 +49,16 @@ export function VerificationPanel({
   const [decision, setDecision] = useState<DecisionStatus | null>(null);
   const [codes, setCodes] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const custom = codes.includes("CUSTOM");
+  const valid =
+    decision &&
+    (decision === "VERIFIED" || codes.length > 0) &&
+    (!custom ||
+      (title.trim().length > 0 &&
+        [...title.trim()].length <= 20 &&
+        [...description].length <= 200));
   const mutation = useVerificationDecision();
   const capture = httpUrl(v?.imageUrl);
   const naver = httpUrl(
@@ -89,7 +103,8 @@ export function VerificationPanel({
   history.sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
 
   async function save() {
-    if (!v || !decision || busy || !choices.includes(decision)) return;
+    if (!v || !valid || !decision || busy || !choices.includes(decision))
+      return;
     setBusy(true);
     try {
       await mutation.mutateAsync({
@@ -97,6 +112,12 @@ export function VerificationPanel({
         status: decision,
         submissionVersion: v.submissionVersion,
         reasonCodeList: codes,
+        ...(custom && {
+          customReason: {
+            title: title.trim(),
+            ...(description.trim() && { description }),
+          },
+        }),
       });
     } catch (error) {
       toast.error(
@@ -214,6 +235,8 @@ export function VerificationPanel({
                   onChange={() => {
                     setDecision(value);
                     setCodes([]);
+                    setTitle("");
+                    setDescription("");
                   }}
                 />{" "}
                 {labels[value]}
@@ -230,6 +253,7 @@ export function VerificationPanel({
                         "OWNERSHIP_UNCLEAR",
                         "DIFFERENT_TREATMENT",
                         "NAVER_PRICE_CHANGED",
+                        "CUSTOM",
                       ].includes(code)
                     : code !== "NAVER_PRICE_CHANGED",
                 )
@@ -249,6 +273,41 @@ export function VerificationPanel({
                     {label}
                   </label>
                 ))}
+              {custom && (
+                <div className="flex w-full max-w-[480px] flex-col gap-3 pl-[26px]">
+                  <label className="flex flex-col gap-[6px]">
+                    <span className="flex h-4 items-center gap-[6px] text-[13px] leading-4 font-semibold text-[#1f2937]">
+                      제목{" "}
+                      <span className="text-xs leading-4 font-normal text-[#9ca3af]">
+                        디자이너에게 빨간 글씨로 보여요
+                      </span>
+                    </span>
+                    <Input
+                      aria-label="제목"
+                      required
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      aria-invalid={[...title.trim()].length > 20}
+                      className="h-10 w-full rounded-[6px] border-[#d1d5db] px-3 py-[10px] text-[14px] leading-[17px] text-[#1f2937]"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-[6px]">
+                    <span className="flex h-4 items-center gap-[6px] text-[13px] leading-4 font-semibold text-[#1f2937]">
+                      내용{" "}
+                      <span className="text-xs leading-4 font-normal text-[#9ca3af]">
+                        디자이너에게 회색 글씨로 보여요
+                      </span>
+                    </span>
+                    <Textarea
+                      aria-label="내용"
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      aria-invalid={[...description].length > 200}
+                      className="h-20 w-full resize-none rounded-[6px] border-[#d1d5db] px-3 py-[10px] text-[14px] leading-[17px] text-[#1f2937]"
+                    />
+                  </label>
+                </div>
+              )}
             </fieldset>
           )}
           <h4 className="mt-5 font-semibold">판정 기록</h4>
@@ -283,9 +342,7 @@ export function VerificationPanel({
         )}
         <Button
           className="h-[49px] w-[200px]"
-          disabled={
-            busy || !decision || (decision !== "VERIFIED" && !codes.length)
-          }
+          disabled={busy || !valid}
           onClick={save}
         >
           판정 저장

@@ -142,6 +142,11 @@ export const verificationLabels: Record<VerificationStatus, string> = {
   CANCELED: "인증 안 됨",
 };
 
+export interface CustomVerificationReason {
+  title: string;
+  description?: string | null;
+}
+
 export interface MenuPriceVerification {
   status: VerificationStatus;
   imageUrl: string | null;
@@ -149,4 +154,5 @@ export interface MenuPriceVerification {
   submittedAt: string | null;
   decidedAt: string | null;
   reasonCodeList: string[];
+  customReason?: CustomVerificationReason | null;
 }

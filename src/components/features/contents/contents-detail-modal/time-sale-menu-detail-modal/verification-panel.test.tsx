@@ -22,8 +22,31 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
       reasonCodeList: [],
     },
   } as unknown as ITimeSaleMenu;
+  const expectedBodies = [
+    {
+      status: "REJECTED",
+      submissionVersion: 7,
+      reasonCodeList: ["CUSTOM", "NOT_CHEAPER_THAN_NAVER"],
+      customReason: { title: "😀".repeat(20), description: "한".repeat(200) },
+    },
+    {
+      status: "REJECTED",
+      submissionVersion: 7,
+      reasonCodeList: ["PRICE_MISMATCH", "MENU_OR_PRICE_NOT_VISIBLE"],
+    },
+    {
+      status: "CANCELED",
+      submissionVersion: 7,
+      reasonCodeList: ["CUSTOM"],
+      customReason: { title: "취소 이유" },
+    },
+  ];
   const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
-    async () => {
+    async (_url, init) => {
+      const body = JSON.parse(String(init.body));
+      expect(body).toStrictEqual(expectedBodies.shift());
+      if (body.status === "CANCELED")
+        return Response.json({ data: body }, { status: 201 });
       return Response.json(
         { message: "접수 내용이 변경됐어요." },
         { status: 409 },
@@ -64,11 +87,55 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
       Array.from(reasons, (input) => input.parentElement?.textContent?.trim()),
     ).toEqual([
       "메뉴 이름·가격이 안 보임",
-      "가격 다름",
+      "가격 수정필요",
       "네이버 예약 화면 아님",
       "본인 메뉴 확인 불가",
       "다른 시술",
+      "네이버보다 저렴하지 않음",
+      "직접 입력",
     ]);
+    const custom = reasons[6];
+    await act(async () => custom.click());
+    const title = host.querySelector<HTMLInputElement>(
+      'input[aria-label="제목"]',
+    )!;
+    const description = host.querySelector<HTMLTextAreaElement>("textarea")!;
+    async function typeIn(
+      el: HTMLInputElement | HTMLTextAreaElement,
+      value: string,
+    ) {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(
+          Object.getPrototypeOf(el),
+          "value",
+        )!.set!.call(el, value);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    }
+    expect(save.disabled).toBe(true);
+    await typeIn(title, "  ");
+    expect(save.disabled).toBe(true);
+    await typeIn(title, "😀".repeat(21));
+    expect(save.disabled).toBe(true);
+    await typeIn(title, " " + "😀".repeat(20) + " ");
+    expect(save.disabled).toBe(false);
+    await typeIn(description, "한".repeat(201));
+    expect(save.disabled).toBe(true);
+    await typeIn(description, "한".repeat(200));
+    expect(save.disabled).toBe(false);
+    await act(async () => reasons[5].click());
+    await act(async () => save.click());
+    expect(JSON.parse(String(fetch.mock.calls[0][1].body))).toStrictEqual({
+      status: "REJECTED",
+      submissionVersion: 7,
+      reasonCodeList: ["CUSTOM", "NOT_CHEAPER_THAN_NAVER"],
+      customReason: { title: "😀".repeat(20), description: "한".repeat(200) },
+    });
+    fetch.mockClear();
+    onReload.mockClear();
+    await act(async () => custom.click());
+    await act(async () => reasons[5].click());
+    expect(host.querySelector("textarea")).toBeNull();
     await act(async () => reasons[1].click());
     await act(async () => reasons[0].click());
     await act(async () => save.click());
@@ -112,7 +179,34 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
       Array.from(host.querySelectorAll('input[type="checkbox"]'), (input) =>
         input.parentElement?.textContent?.trim(),
       ),
-    ).toEqual(["본인 메뉴 확인 불가", "다른 시술", "네이버 가격 바뀜"]);
+    ).toEqual([
+      "본인 메뉴 확인 불가",
+      "다른 시술",
+      "네이버 가격 바뀜",
+      "직접 입력",
+    ]);
+    await act(async () =>
+      host
+        .querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[3]
+        .click(),
+    );
+    await typeIn(
+      host.querySelector<HTMLInputElement>('input[aria-label="제목"]')!,
+      "취소 이유",
+    );
+    const cancelSave = [...host.querySelectorAll("button")].find(
+      (button) => button.textContent === "판정 저장",
+    )!;
+    expect(cancelSave.disabled).toBe(false);
+    await act(async () => cancelSave.click());
+    expect(JSON.parse(String(fetch.mock.calls.at(-1)![1].body))).toStrictEqual({
+      status: "CANCELED",
+      submissionVersion: 7,
+      reasonCodeList: ["CUSTOM"],
+      customReason: { title: "취소 이유" },
+    });
+    expect(onSaved).toHaveBeenCalledOnce();
+    expect(expectedBodies).toHaveLength(0);
   } finally {
     await act(async () => root.unmount());
     host.remove();

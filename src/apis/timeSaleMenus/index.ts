@@ -7,6 +7,7 @@ import {
   ITimeSaleMenu,
   DecisionStatus,
   MenuPriceVerification,
+  CustomVerificationReason,
   VerificationStatus,
   TimeSaleMenuSearchType,
   TimeSaleMenuOrderBy,
@@ -107,17 +108,32 @@ export const timeSaleMenuAPI = {
     status,
     submissionVersion,
     reasonCodeList,
+    customReason,
   }: {
     id: number;
     status: DecisionStatus;
     submissionVersion: number;
     reasonCodeList: string[];
+    customReason?: CustomVerificationReason;
   }) => {
     const response = await fetcher<{ data: MenuPriceVerification }>(
       `${BASE_URL}/${id}/price-verification-decisions`,
       {
         method: "POST",
-        json: { status, submissionVersion, reasonCodeList },
+        json: {
+          status,
+          submissionVersion,
+          reasonCodeList,
+          ...(reasonCodeList.includes("CUSTOM") &&
+            customReason && {
+              customReason: {
+                title: customReason.title,
+                ...(customReason.description && {
+                  description: customReason.description,
+                }),
+              },
+            }),
+        },
       },
     );
     return response.data;
