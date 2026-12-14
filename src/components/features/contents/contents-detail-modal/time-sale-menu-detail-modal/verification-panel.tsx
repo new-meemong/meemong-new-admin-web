@@ -53,9 +53,8 @@ export function VerificationPanel({
   const [description, setDescription] = useState("");
   const custom = codes.includes("CUSTOM");
   const hintId = useId();
-  const titleLength = [...title.trim()].length;
+  const trimmedTitle = title.trim();
   const descriptionLength = [...description].length;
-  const titleInvalid = titleLength === 0 || titleLength > 20;
   const descriptionInvalid = descriptionLength > 200;
   const mutation = useVerificationDecision();
   const capture = httpUrl(v?.imageUrl);
@@ -84,12 +83,8 @@ export function VerificationPanel({
   } else {
     if (decision !== "VERIFIED" && !codes.length)
       saveHints.push("판정 사유를 1개 이상 선택해 주세요.");
-    if (custom && titleInvalid)
-      saveHints.push(
-        titleLength
-          ? `제목을 20자 이내로 줄여 주세요. (현재 ${titleLength}자)`
-          : "직접 입력 사유의 제목을 입력해 주세요.",
-      );
+    if (custom && !trimmedTitle)
+      saveHints.push("직접 입력 사유의 제목을 입력해 주세요.");
     if (custom && descriptionInvalid)
       saveHints.push(
         `내용을 200자 이내로 줄여 주세요. (현재 ${descriptionLength}자)`,
@@ -133,7 +128,7 @@ export function VerificationPanel({
         reasonCodeList: codes,
         ...(custom && {
           customReason: {
-            title: title.trim(),
+            title: trimmedTitle,
             ...(description.trim() && { description }),
           },
         }),
@@ -306,7 +301,7 @@ export function VerificationPanel({
                       required
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      aria-invalid={titleInvalid}
+                      aria-invalid={!trimmedTitle}
                       className="h-10 w-full rounded-[6px] border-[#d1d5db] px-3 py-[10px] text-[14px] leading-[17px] text-[#1f2937]"
                     />
                   </label>

@@ -22,12 +22,13 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
       reasonCodeList: [],
     },
   } as unknown as ITimeSaleMenu;
+  const longTitle = "펌 염색 헤어컨설팅등 각각 상품 메뉴를 만들어 등록해주세요";
   const expectedBodies = [
     {
       status: "REJECTED",
       submissionVersion: 7,
       reasonCodeList: ["CUSTOM", "NOT_CHEAPER_THAN_NAVER"],
-      customReason: { title: "😀".repeat(20), description: "한".repeat(200) },
+      customReason: { title: longTitle, description: "한".repeat(200) },
     },
     {
       status: "REJECTED",
@@ -120,14 +121,10 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
     expect(save.disabled).toBe(true);
     expect(hint()).toBe("직접 입력 사유의 제목을 입력해 주세요.");
     await typeIn(description, "한".repeat(201));
-    await typeIn(title, "😀".repeat(21));
-    expect(hint()).toContain("제목을 20자 이내로 줄여 주세요. (현재 21자)");
+    expect(hint()).toContain("직접 입력 사유의 제목을 입력해 주세요.");
     expect(hint()).toContain("내용을 200자 이내로 줄여 주세요. (현재 201자)");
-    await typeIn(description, "");
-    expect(save.disabled).toBe(true);
-    await typeIn(title, " " + "😀".repeat(20) + " ");
-    expect(save.disabled).toBe(false);
-    await typeIn(description, "한".repeat(201));
+    await typeIn(title, ` ${longTitle} `);
+    expect(hint()).toBe("내용을 200자 이내로 줄여 주세요. (현재 201자)");
     expect(save.disabled).toBe(true);
     await typeIn(description, "한".repeat(200));
     expect(save.disabled).toBe(false);
@@ -138,7 +135,7 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
       status: "REJECTED",
       submissionVersion: 7,
       reasonCodeList: ["CUSTOM", "NOT_CHEAPER_THAN_NAVER"],
-      customReason: { title: "😀".repeat(20), description: "한".repeat(200) },
+      customReason: { title: longTitle, description: "한".repeat(200) },
     });
     fetch.mockClear();
     onReload.mockClear();
