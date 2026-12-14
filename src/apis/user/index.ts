@@ -49,6 +49,7 @@ export type UpdateUserBlockResponse = {
 export type UpdateUserRequest = {
   userId: number;
   displayName?: string;
+  sex?: "남자" | "여자";
   designerInfo?: {
     description?: string | null;
     storeReservationNotice?: string | null;
@@ -114,10 +115,10 @@ export const userAPI = {
 
     return response;
   },
-  update: ({ userId, ...changes }: UpdateUserRequest) =>
+  update: ({ userId, displayName, sex, designerInfo, modelInfo }: UpdateUserRequest) =>
     fetcher<UpdateUserResponse>(`${BASE_URL}/${userId}`, {
       method: "PUT",
-      body: JSON.stringify(changes),
+      body: JSON.stringify({ displayName, sex, designerInfo, modelInfo }),
     }),
   delete: (id: number) =>
     fetcher<void>(`${BASE_URL}/${id}`, {

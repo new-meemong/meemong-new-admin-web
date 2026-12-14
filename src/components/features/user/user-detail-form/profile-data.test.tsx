@@ -60,6 +60,7 @@ async function setup(role = 4, status = 200, menuId?: number) {
   const user = {
     id: 7,
     role,
+    sex: role === 1 ? null : "여자",
     displayName: "닉네임",
     userPhotos: [],
     description: "옛 소개",
@@ -201,3 +202,48 @@ it("리뷰특가 메뉴에서 조회한 디자이너 직급을 기본 정보에 
     await t.close();
   }
 });
+
+it.each([
+  [1, "", "여자", 200],
+  [2, "여자", "남자", 200],
+  [4, "여자", "남자", 403],
+] as const)(
+  "역할 %s의 성별을 %s에서 %s로 수정한다 (응답 %s)",
+  async (role, initial, next, status) => {
+    const t = await setup(role, status);
+    try {
+      const select =
+        t.host.querySelector<HTMLSelectElement>('select[name="sex"]')!;
+      const button = t.host.querySelector<HTMLButtonElement>(
+        'button[aria-label="성별 수정"]',
+      )!;
+      expect(select.value).toBe(initial);
+      expect(button.disabled).toBe(true);
+      expect(
+        [...select.options].filter((o) => !o.disabled).map((o) => o.value),
+      ).toEqual(["남자", "여자"]);
+      t.fetchMock.mockImplementationOnce(async (url, init) => {
+        expect(new URL(url).pathname).toBe("/api/v1/admins/users/7");
+        expect(init.method).toBe("PUT");
+        expect(JSON.parse(String(init.body))).toStrictEqual({ sex: next });
+        return Response.json({ data: null }, { status });
+      });
+      await act(async () => {
+        select.value = next;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await act(async () => button.click());
+      expect(t.fetchMock).toHaveBeenCalledOnce();
+      const [url, init] = t.fetchMock.mock.calls[0];
+      expect(new URL(url).pathname).toBe("/api/v1/admins/users/7");
+      expect(init.method).toBe("PUT");
+      expect(JSON.parse(String(init.body))).toStrictEqual({ sex: next });
+      expect(select.value).toBe(next);
+      expect(button.disabled).toBe(status === 200);
+      expect(t.refresh).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+      expect(mocks.error).toHaveBeenCalledTimes(status === 200 ? 0 : 1);
+    } finally {
+      await t.close();
+    }
+  },
+);

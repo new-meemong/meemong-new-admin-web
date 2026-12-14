@@ -71,6 +71,7 @@ export default function UserDetailForm({
     role: z.number(),
     displayName: z.string(),
     name: z.string(),
+    sex: z.enum(["남자", "여자", ""]),
     address: z.string(),
     loginType: z.string(),
     createdAt: z.string(),
@@ -104,6 +105,7 @@ export default function UserDetailForm({
       role: undefined,
       displayName: "",
       name: "",
+      sex: "",
       address: "",
       loginType: "",
       createdAt: "",
@@ -234,6 +236,20 @@ export default function UserDetailForm({
     }
   };
 
+  async function handleUpdateSex() {
+    const sex = form.getValues("sex");
+    if (!sex || updateUserMutation.isPending) return;
+    try {
+      await updateUserMutation.mutateAsync({ userId: formData.id, sex });
+    } catch {
+      toast.error("성별을 수정하지 못했습니다. 다시 시도해주세요.");
+      return;
+    }
+    form.resetField("sex", { defaultValue: sex });
+    toast.success("성별을 수정했습니다.");
+    onRefresh();
+  }
+
   const handleUpdateDisplayName = useCallback(async () => {
     if (!form.getValues("displayName").trim()) {
       toast.error("닉네임을 입력해주세요.");
@@ -261,6 +277,10 @@ export default function UserDetailForm({
       form.reset(
         {
           ...formData,
+          sex:
+            formData.sex === "남자" || formData.sex === "여자"
+              ? formData.sex
+              : "",
           address:
             ("modelInfo" in formData || "designerInfo" in formData
               ? (formData.modelInfo?.address ?? formData.designerInfo?.address)
@@ -376,6 +396,38 @@ export default function UserDetailForm({
           />
         </FormGroup>
         <FormGroup title={"프로필 정보"}>
+          <div className="flex items-center border-b py-[10px]">
+            <label
+              className="w-[15%] min-w-[80px] font-medium"
+              htmlFor={`sex-${formData.id}`}
+            >
+              성별
+            </label>
+            <select
+              id={`sex-${formData.id}`}
+              {...form.register("sex")}
+              className="rounded-md border px-3 py-2"
+              disabled={updateUserMutation.isPending}
+            >
+              <option value="" disabled>
+                선택해 주세요
+              </option>
+              <option value="남자">남자</option>
+              <option value="여자">여자</option>
+            </select>
+            <Button
+              type="button"
+              variant="outline"
+              className="ml-2"
+              aria-label="성별 수정"
+              disabled={
+                !form.formState.dirtyFields.sex || updateUserMutation.isPending
+              }
+              onClick={handleUpdateSex}
+            >
+              수정
+            </Button>
+          </div>
           <CommonForm.ReadonlyRow
             label={"프로필 이미지"}
             value={formData.profilePictureURL}
