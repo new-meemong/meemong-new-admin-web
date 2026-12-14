@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -52,13 +52,11 @@ export function VerificationPanel({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const custom = codes.includes("CUSTOM");
-  const valid =
-    decision &&
-    (decision === "VERIFIED" || codes.length > 0) &&
-    (!custom ||
-      (title.trim().length > 0 &&
-        [...title.trim()].length <= 20 &&
-        [...description].length <= 200));
+  const hintId = useId();
+  const titleLength = [...title.trim()].length;
+  const descriptionLength = [...description].length;
+  const titleInvalid = titleLength === 0 || titleLength > 20;
+  const descriptionInvalid = descriptionLength > 200;
   const mutation = useVerificationDecision();
   const capture = httpUrl(v?.imageUrl);
   const naver = httpUrl(
@@ -76,6 +74,28 @@ export function VerificationPanel({
       : v?.status === "VERIFIED"
         ? ["CANCELED"]
         : [];
+  const saveHints: string[] = [];
+  if (busy) {
+    saveHints.push("처리 중입니다. 잠시 기다려 주세요.");
+  } else if (!choices.length) {
+    saveHints.push("현재 접수 상태에서는 판정을 저장할 수 없습니다.");
+  } else if (!decision || !choices.includes(decision)) {
+    saveHints.push("판정을 선택해 주세요.");
+  } else {
+    if (decision !== "VERIFIED" && !codes.length)
+      saveHints.push("판정 사유를 1개 이상 선택해 주세요.");
+    if (custom && titleInvalid)
+      saveHints.push(
+        titleLength
+          ? `제목을 20자 이내로 줄여 주세요. (현재 ${titleLength}자)`
+          : "직접 입력 사유의 제목을 입력해 주세요.",
+      );
+    if (custom && descriptionInvalid)
+      saveHints.push(
+        `내용을 200자 이내로 줄여 주세요. (현재 ${descriptionLength}자)`,
+      );
+  }
+  const saveDisabled = saveHints.length > 0;
   const labels = {
     VERIFIED: "인증",
     REJECTED: "인증 안 됨",
@@ -103,8 +123,7 @@ export function VerificationPanel({
   history.sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
 
   async function save() {
-    if (!v || !valid || !decision || busy || !choices.includes(decision))
-      return;
+    if (!v || !decision || saveDisabled) return;
     setBusy(true);
     try {
       await mutation.mutateAsync({
@@ -287,7 +306,7 @@ export function VerificationPanel({
                       required
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      aria-invalid={[...title.trim()].length > 20}
+                      aria-invalid={titleInvalid}
                       className="h-10 w-full rounded-[6px] border-[#d1d5db] px-3 py-[10px] text-[14px] leading-[17px] text-[#1f2937]"
                     />
                   </label>
@@ -302,7 +321,7 @@ export function VerificationPanel({
                       aria-label="내용"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      aria-invalid={[...description].length > 200}
+                      aria-invalid={descriptionInvalid}
                       className="h-20 w-full resize-none rounded-[6px] border-[#d1d5db] px-3 py-[10px] text-[14px] leading-[17px] text-[#1f2937]"
                     />
                   </label>
@@ -320,33 +339,47 @@ export function VerificationPanel({
             ))}
         </section>
       </div>
-      <div className="flex justify-center gap-4 border-t py-5">
-        {v?.status === "PENDING" && (
-          <Button
-            variant="outline"
-            className="h-[51px] w-[200px]"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await onNext();
-              } catch {
-                toast.error("다음 메뉴를 불러오지 못했습니다.");
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            건너뛰기
-          </Button>
-        )}
-        <Button
-          className="h-[49px] w-[200px]"
-          disabled={busy || !valid}
-          onClick={save}
+      <div className="border-t py-5">
+        <div
+          id={hintId}
+          role="status"
+          className="text-center text-sm text-gray-700"
         >
-          판정 저장
-        </Button>
+          {saveHints.map((hint) => (
+            <p key={hint}>{hint}</p>
+          ))}
+        </div>
+        <div
+          className={`flex justify-center gap-4 ${saveDisabled ? "mt-2" : ""}`}
+        >
+          {v?.status === "PENDING" && (
+            <Button
+              variant="outline"
+              className="h-[51px] w-[200px]"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await onNext();
+                } catch {
+                  toast.error("다음 메뉴를 불러오지 못했습니다.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              건너뛰기
+            </Button>
+          )}
+          <Button
+            className="h-[49px] w-[200px]"
+            disabled={saveDisabled}
+            aria-describedby={saveDisabled ? hintId : undefined}
+            onClick={save}
+          >
+            판정 저장
+          </Button>
+        </div>
       </div>
     </div>
   );

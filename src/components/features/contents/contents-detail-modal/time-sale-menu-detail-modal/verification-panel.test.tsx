@@ -73,6 +73,8 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
         </QueryClientProvider>,
       ),
     );
+    const hint = () => host.querySelector('[role="status"]')?.textContent;
+    expect(hint()).toBe("판정을 선택해 주세요.");
     await act(async () =>
       host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click(),
     );
@@ -80,6 +82,7 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
       (x) => x.textContent === "판정 저장",
     )!;
     expect(save.disabled).toBe(true);
+    expect(hint()).toBe("판정 사유를 1개 이상 선택해 주세요.");
     const reasons = host.querySelectorAll<HTMLInputElement>(
       'input[type="checkbox"]',
     );
@@ -115,7 +118,12 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
     expect(save.disabled).toBe(true);
     await typeIn(title, "  ");
     expect(save.disabled).toBe(true);
+    expect(hint()).toBe("직접 입력 사유의 제목을 입력해 주세요.");
+    await typeIn(description, "한".repeat(201));
     await typeIn(title, "😀".repeat(21));
+    expect(hint()).toContain("제목을 20자 이내로 줄여 주세요. (현재 21자)");
+    expect(hint()).toContain("내용을 200자 이내로 줄여 주세요. (현재 201자)");
+    await typeIn(description, "");
     expect(save.disabled).toBe(true);
     await typeIn(title, " " + "😀".repeat(20) + " ");
     expect(save.disabled).toBe(false);
@@ -123,6 +131,7 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
     expect(save.disabled).toBe(true);
     await typeIn(description, "한".repeat(200));
     expect(save.disabled).toBe(false);
+    expect(hint()).toBe("");
     await act(async () => reasons[5].click());
     await act(async () => save.click());
     expect(JSON.parse(String(fetch.mock.calls[0][1].body))).toStrictEqual({
