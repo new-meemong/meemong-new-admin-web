@@ -6,6 +6,8 @@ import DashboardPage from "@/app/(dashboards)/dashboard/page";
 import HomeDashboard from "./home-dashboard";
 import PaymentDashboard, { ChargeTrend } from "./payment-dashboard";
 import ActivityDashboard from "./activity-dashboard";
+import ReservationDashboard from "./reservation-dashboard";
+import reservations from "@/apis/dashboards/__fixtures__/reservation-statistics.json";
 import ReviewSaleDashboard from "./review-sale-dashboard";
 import HairConsultationDashboard from "./hair-consultation-dashboard";
 import { chargeHistoryRange, dateRange, dayCount } from "./statistics";
@@ -71,12 +73,24 @@ beforeEach(() => {
     client.setQueryData(dashboardQueryOptions.timeSaleSummary(dates).queryKey, {
       meta: { ...dates, timezone: "Asia/Seoul" },
       data: {
+        ...sales.dataList[0],
+        activeDesignerCount: 1,
+        activeMenuCount: 2,
+        current: {
+          activeDesignerCount: 128,
+          activeMenuCount: 542,
+          exposureSuspendedDesignerCount: 1,
+          exposureSuspendedDesignerList: [
+            { userId: 4567, displayName: null, companyName: "테스트 매장" },
+          ],
+        },
         missedRequestChat: {
+          ...sales.dataList[0].missedRequestChat,
           missedRequestCount: 10,
           missedRequestDesignerCount: 8,
           payingDesignerCount: 3,
           paymentCount: 6,
-          totalUsedMongAmount: 210,
+          usedMongAmount: 210,
         },
       },
     });
@@ -485,17 +499,57 @@ describe("dashboard page and query wiring", () => {
       expect(mau.splitByMonth).toBe(true);
     }
   });
+  it("keeps untyped cancellations and both review date bases separate", () => {
+    const day = reservations.dataList[0];
+    client.setQueryData(
+      dashboardQueryOptions.reservations(range).queryKey,
+      reservations,
+    );
+    client.setQueryData(
+      dashboardQueryOptions.reservationSummary(range).queryKey,
+      {
+        meta: reservations.meta,
+        data: { ...day, reviewCount: 11, modelReviewCount: 7 },
+      },
+    );
+    const html = render(<ReservationDashboard range={range} />);
+    expect(html).toMatch(
+      /전체 취소<\/div><strong>18건[\s\S]*자동취소 12건 · 직접취소 4건/,
+    );
+    expect(html).toMatch(
+      /예약요청일 기준[\s\S]*11건[\s\S]*4건[\s\S]*7건[\s\S]*후기작성일 기준[\s\S]*13건[\s\S]*7건[\s\S]*6건/,
+    );
+    for (const key of ["reviewCount", "reviewCountByReviewDate"])
+      expect(trendChart).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: [day],
+          lines: expect.arrayContaining([expect.objectContaining({ key })]),
+        }),
+        undefined,
+      );
+  });
+  it("uses legacy active counts without inventing suspended designers", () => {
+    client.setQueryData(dashboardQueryOptions.timeSaleSummary(range).queryKey, {
+      meta: sales.meta,
+      data: {
+        ...sales.dataList[0],
+        activeDesignerCount: 55,
+        activeMenuCount: 66,
+      },
+    });
+    const html = render(<ReviewSaleDashboard range={range} />);
+    expect(html).toContain("55명");
+    expect(html).toContain("66개");
+    expect(html).toMatch(/노출 정지 디자이너<\/div><strong>—/);
+  });
   it("plots designer outcomes on the right axis in date order", () => {
     const latest = sales.dataList[0];
     const earlier = {
       ...latest,
       dateKST: "2026-07-19",
-      designer: {
-        ...latest.designer,
-        acceptCount: 17,
-        rejectCount: 3,
-        noResponseCount: 0,
-      },
+      reservationAcceptCount: 17,
+      reservationRejectCount: 3,
+      reservationAutoCancelCount: 0,
     };
     client.setQueryData(dashboardQueryOptions.timeSales(range).queryKey, {
       ...sales,
@@ -508,34 +562,42 @@ describe("dashboard page and query wiring", () => {
         data: [
           expect.objectContaining({
             dateKST: earlier.dateKST,
-            accepted: 17,
-            rejected: 3,
-            noResponse: 0,
+            reservationAcceptCount: 17,
+            reservationRejectCount: 3,
+            reservationAutoCancelCount: 0,
           }),
           expect.objectContaining({
             dateKST: latest.dateKST,
-            accepted: 389,
-            rejected: 99,
-            noResponse: 12,
+            reservationAcceptCount: 389,
+            reservationRejectCount: 99,
+            reservationAutoCancelCount: 12,
           }),
         ],
         lines: [
-          expect.objectContaining({ key: "views" }),
-          expect.objectContaining({ key: "clicks" }),
-          expect.objectContaining({ key: "reserved" }),
+          expect.objectContaining({ key: "menuViewCount" }),
+          expect.objectContaining({ key: "reservationLinkClickCount" }),
+          expect.objectContaining({ key: "reservationRequestCount" }),
           expect.objectContaining({
-            key: "accepted",
+            key: "reservationAcceptCount",
             label: "예약 수락",
             right: true,
           }),
           expect.objectContaining({
-            key: "rejected",
+            key: "reservationRejectCount",
             label: "예약 거절",
             right: true,
           }),
           expect.objectContaining({
-            key: "noResponse",
-            label: "무응답",
+            key: "reservationAutoCancelCount",
+            label: "자동취소",
+            right: true,
+          }),
+          expect.objectContaining({
+            key: "reservationDirectCancelCount",
+            right: true,
+          }),
+          expect.objectContaining({
+            key: "reservationCancelCount",
             right: true,
           }),
         ],
@@ -546,10 +608,21 @@ describe("dashboard page and query wiring", () => {
   it("renders both review-sale roles and customer free-text responses", () => {
     const html = render(<ReviewSaleDashboard range={range} />);
     expect(html).toMatch(
-      /성과 추이[\s\S]*<h2>놓친요청<\/h2>[\s\S]*일별 결제 건수[\s\S]*고객 거절 사유/,
+      /성과 추이[\s\S]*<h2>놓친요청<\/h2>[\s\S]*일별 결제 건수[\s\S]*고객 미요청 사유/,
     );
     expect(html).toContain("128명");
     expect(html).toContain("542개");
+    for (const value of [
+      "4567",
+      "테스트 매장",
+      "예약 고민 중",
+      "시술 시간 부족",
+      "245몽",
+      "다른 시간 87건",
+      "700건",
+      "직접취소 4건",
+    ])
+      expect(html).toContain(value);
     expect(html).toContain("가격이 부담돼요");
     expect(html).toContain("18건");
     expect(html).toMatch(/놓친요청 받은 디자이너<\/div><strong>8명/);
@@ -559,7 +632,16 @@ describe("dashboard page and query wiring", () => {
     expect(html).toContain("놓친요청 채팅 결제 6건");
     expect(trendChart).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: [{ dateKST: sales.dataList[0].dateKST, paymentCount: 3 }],
+        data: [
+          {
+            dateKST: sales.dataList[0].dateKST,
+            ...sales.dataList[0].missedRequestChat,
+          },
+        ],
+        lines: [
+          expect.objectContaining({ key: "paymentCount" }),
+          expect.objectContaining({ key: "paymentCountByPaymentDate" }),
+        ],
       }),
       undefined,
     );
@@ -568,18 +650,24 @@ describe("dashboard page and query wiring", () => {
     client.setQueryData(dashboardQueryOptions.timeSaleSummary(range).queryKey, {
       meta: { ...range, timezone: "Asia/Seoul" },
       data: {
+        ...sales.dataList[0],
         missedRequestChat: {
+          ...sales.dataList[0].missedRequestChat,
           missedRequestCount: 0,
           missedRequestDesignerCount: 0,
-          payingDesignerCount: 1,
-          paymentCount: 1,
-          totalUsedMongAmount: 35,
+          payingDesignerCount: 0,
+          paymentCount: 0,
+          usedMongAmount: 0,
+          payingDesignerCountByPaymentDate: 1,
+          paymentCountByPaymentDate: 1,
+          usedMongAmountByPaymentDate: 35,
         },
       },
     });
     const html = render(<ReviewSaleDashboard range={range} />);
     expect(html).toContain("놓친요청 받은 디자이너 대비 —");
-    expect(html).toContain("35몽");
+    expect(html).toMatch(/사용 몽<\/div><strong>0몽/);
+    expect(html).toMatch(/결제일 기준 · 사용 몽<\/div><strong>35몽/);
   });
   it("keeps the daily payment chart when only the period summary fails", () => {
     client

@@ -113,7 +113,7 @@ describe("dashboard date and aggregation semantics", () => {
     expect(series[29].ma30).toBe(200);
   });
   it("includes other-time reservations and preserves the server's 25-hour bucket", () => {
-    expect(saleSummary(sales.dataList).reserved).toBe(499);
+    expect(saleSummary(sales.dataList).reservationRequestCount).toBe(499);
     expect(
       retentionLabel({ lowerSeconds: 43200, upperSeconds: 90000, count: 0 }),
     ).toBe("12시간~25시간 미만");

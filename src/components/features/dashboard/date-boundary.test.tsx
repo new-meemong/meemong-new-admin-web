@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot, type Root } from "react-dom/client";
@@ -21,10 +22,15 @@ it("allows today after hydrating HTML generated the previous day and after midni
   vi.setSystemTime(new Date("2026-11-12T01:00:00Z"));
   const container = document.createElement("div");
   document.body.append(container);
-  container.innerHTML = renderToString(<DashboardPageContent />);
+  const page = (
+    <QueryClientProvider client={new QueryClient()}>
+      <DashboardPageContent />
+    </QueryClientProvider>
+  );
+  container.innerHTML = renderToString(page);
   vi.setSystemTime(new Date("2026-11-13T01:00:00Z"));
   await act(async () => {
-    root = hydrateRoot(container, <DashboardPageContent />);
+    root = hydrateRoot(container, page);
   });
   const assertToday = (date: string) => {
     const inputs =

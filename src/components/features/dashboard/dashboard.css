@@ -23,6 +23,7 @@
   margin: 0 0 12px;
 }
 .dashboard-navigation {
+  flex-wrap: wrap;
   display: flex;
   gap: 8px;
   padding-bottom: 12px;

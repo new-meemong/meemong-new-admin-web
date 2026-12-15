@@ -21,6 +21,8 @@ import { calendarRangeDraft } from "./calendar-range";
 import { Segments } from "./dashboard-widgets";
 import HomeDashboard from "./home-dashboard";
 import PaymentDashboard from "./payment-dashboard";
+import { useQueryClient } from "@tanstack/react-query";
+import ReservationDashboard from "./reservation-dashboard";
 import ReviewSaleDashboard from "./review-sale-dashboard";
 import ActivityDashboard from "./activity-dashboard";
 import HairConsultationDashboard from "./hair-consultation-dashboard";
@@ -29,14 +31,20 @@ import "./dashboard.css";
 type DashboardSection =
   | "home"
   | "payments"
+  | "reservations"
   | "reviews"
   | "hairConsultations"
   | "activity";
 /** 회원 역할 조건이 없는 통계 탭은 역할 토글을 전체로 고정합니다. */
-const roleFixedSections: DashboardSection[] = ["reviews", "hairConsultations"];
+const roleFixedSections: DashboardSection[] = [
+  "reservations",
+  "reviews",
+  "hairConsultations",
+];
 const sections: { value: DashboardSection; label: string }[] = [
   { value: "home", label: "홈" },
   { value: "payments", label: "결제" },
+  { value: "reservations", label: "채팅 예약" },
   { value: "reviews", label: "리뷰특가" },
   { value: "hairConsultations", label: "헤어컨설팅" },
   { value: "activity", label: "활동" },
@@ -71,7 +79,15 @@ export default function DashboardPageContent() {
   const [edited, setEdited] = useState<typeof range | null>(null);
   const draft = edited ?? range;
   const preset = edited ? "custom" : appliedPreset;
+  const client = useQueryClient();
   function applyRange(next: typeof range, period: string) {
+    if (
+      (section === "reservations" || section === "reviews") &&
+      next.startDateKST === range.startDateKST &&
+      next.endDateKST === range.endDateKST
+    ) {
+      void client.refetchQueries({ queryKey: ["dashboard"], type: "active" });
+    }
     updateDashboardFilters({
       start: next.startDateKST,
       end: next.endDateKST,
@@ -228,6 +244,7 @@ export default function DashboardPageContent() {
         {section === "payments" && (
           <PaymentDashboard range={range} role={role} />
         )}{" "}
+        {section === "reservations" && <ReservationDashboard range={range} />}
         {section === "reviews" && <ReviewSaleDashboard range={range} />}{" "}
         {section === "hairConsultations" && (
           <HairConsultationDashboard range={range} />

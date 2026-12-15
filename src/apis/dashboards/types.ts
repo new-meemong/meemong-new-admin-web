@@ -131,41 +131,70 @@ export type PassDay = {
   items: Record<string, PassItem>;
   totals: PaymentTotals;
 };
-type MissedRequestChat = {
-  paymentCount: number;
-  totalUsedMongAmount: number;
-  missedRequestCount: number;
-  missedRequestDesignerCount: number;
-  payingDesignerCount: number;
+export type ReservationStatistics = {
+  reservationRequestCount: number;
+  reservationWaitingCount: number;
+  reservationAcceptCount: number;
+  reservationAcceptedPastCount: number;
+  reservationCancelCount: number;
+  reservationAutoCancelCount: number;
+  reservationDirectCancelCount: number;
+  reviewCount: number;
+  designerReviewCount: number;
+  modelReviewCount: number;
+  reviewCountByReviewDate: number;
+  designerReviewCountByReviewDate: number;
+  modelReviewCountByReviewDate: number;
 };
+export type ReservationDay = ReservationStatistics & { dateKST: string };
+export type ReservationSummary = {
+  meta: DashboardMeta;
+  data: ReservationStatistics;
+};
+
+type TimeSaleStatistics = ReservationStatistics & {
+  menuViewCount: number;
+  reservationLinkClickCount: number;
+  reservationRequestCounts: {
+    NAVER_RESERVED: number;
+    OTHER_TIME_RESERVED: number;
+  };
+  reservationNotRequestedCount: number;
+  reservationNotRequestedCounts: Record<string, number>;
+  reservationNotRequestedEtcTextList: string[];
+  designerResponseCount: number;
+  designerRejectCounts: Record<string, number>;
+  reservationRejectCount: number;
+  missedRequestChat: {
+    paymentCount: number;
+    usedMongAmount: number;
+    missedRequestCount: number;
+    missedRequestDesignerCount: number;
+    payingDesignerCount: number;
+    paymentCountByPaymentDate: number;
+    usedMongAmountByPaymentDate: number;
+    payingDesignerCountByPaymentDate: number;
+    missedRequestCountByResponseDate: number;
+    missedRequestDesignerCountByResponseDate: number;
+  };
+};
+export type TimeSaleDay = TimeSaleStatistics & { dateKST: string };
 export type TimeSaleSummary = {
   meta: DashboardMeta;
-  data: { missedRequestChat: MissedRequestChat };
-};
-export type TimeSaleDay = {
-  dateKST: string;
-  totals: {
-    activeDesignerCount: number;
-    totalActiveMenuCount: number;
-    totalViewCount: number;
-    totalLinkClickCount: number;
-    reservationCancelCount: number;
-  };
-  model: {
-    totalResponseCount: number;
-    reservedCount: number;
-    reservedOtherTimeCount: number;
-    rejectCount: number;
-    rejectCounts: Record<string, number>;
-    rejectEtcTextList: string[];
-  };
-  designer: {
-    missedRequestChat: MissedRequestChat;
-    totalReservationCount: number;
-    acceptCount: number;
-    noResponseCount: number;
-    rejectCount: number;
-    rejectCounts: Record<string, number>;
+  data: TimeSaleStatistics & {
+    // current 배포 전 응답에는 활성 수 두 개만 최상위에 있다.
+    activeDesignerCount?: number;
+    activeMenuCount?: number;
+    current?: {
+      activeDesignerCount: number;
+      activeMenuCount: number;
+      exposureSuspendedDesignerCount: number;
+      exposureSuspendedDesignerList: {
+        userId: number;
+        displayName: string | null;
+        companyName: string | null;
+      }[];
+    };
   };
 };
 type Preset = {

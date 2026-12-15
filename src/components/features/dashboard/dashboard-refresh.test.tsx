@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { dashboardAPI } from "@/apis/dashboards";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -157,4 +158,41 @@ it("restores hidden pass series without changing other chart selections", async 
   expect(new URLSearchParams(location.search).get("growthHidden")).toBe(
     "activeUsers",
   );
+});
+
+it("requests both chat reservation series for tab entry, range change and same-range refresh", async () => {
+  const daily = vi
+    .spyOn(dashboardAPI, "reservations")
+    .mockRejectedValue(new Error("조회 실패"));
+  const summary = vi
+    .spyOn(dashboardAPI, "reservationSummary")
+    .mockRejectedValue(new Error("조회 실패"));
+  const defaults = client.getDefaultOptions();
+  try {
+    client.setDefaultOptions({ queries: { retry: false } });
+    history.replaceState(null, "", "/dashboard?tab=reservations&role=designer");
+    await go();
+    selected("회원 역할", "전체");
+    expect(button("회원 역할", "전체").disabled).toBe(true);
+    for (const spy of [daily, summary])
+      expect(spy).toHaveBeenCalledWith(dateRange(30), expect.any(AbortSignal));
+    await click("조회 기간", "7일");
+    for (const spy of [daily, summary])
+      expect(spy).toHaveBeenLastCalledWith(
+        dateRange(7),
+        expect.any(AbortSignal),
+      );
+    await click("조회 기간", "7일");
+    for (const spy of [daily, summary]) {
+      expect(spy).toHaveBeenCalledTimes(3);
+      expect(spy).toHaveBeenLastCalledWith(
+        dateRange(7),
+        expect.any(AbortSignal),
+      );
+    }
+  } finally {
+    client.setDefaultOptions(defaults);
+    daily.mockRestore();
+    summary.mockRestore();
+  }
 });

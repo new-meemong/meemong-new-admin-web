@@ -6,6 +6,8 @@ import type {
   MongDay,
   MongTotalsDay,
   PassDay,
+  ReservationDay,
+  ReservationSummary,
   TimeSaleDay,
   TimeSaleSummary,
   UserStatistics,
@@ -72,6 +74,27 @@ export const dashboardAPI = {
     signal?: AbortSignal,
   ) =>
     fetcher<DailyStatistics<PassDay>>(`${BASE_URL}/meemong-pass-statistics`, {
+      query: { startDateKST, endDateKST },
+      auth: false,
+      signal,
+    }),
+  reservations: (
+    { startDateKST, endDateKST }: DashboardDateRange,
+    signal?: AbortSignal,
+  ) =>
+    fetcher<DailyStatistics<ReservationDay>>(
+      `${BASE_URL}/reservation-statistics`,
+      {
+        query: { startDateKST, endDateKST },
+        auth: false,
+        signal,
+      },
+    ),
+  reservationSummary: (
+    { startDateKST, endDateKST }: DashboardDateRange,
+    signal?: AbortSignal,
+  ) =>
+    fetcher<ReservationSummary>(`${BASE_URL}/reservation-statistics/summary`, {
       query: { startDateKST, endDateKST },
       auth: false,
       signal,

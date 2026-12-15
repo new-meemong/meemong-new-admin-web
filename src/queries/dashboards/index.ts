@@ -65,6 +65,18 @@ export const dashboardQueryOptions = {
       queryFn: ({ signal }) => dashboardAPI.passes(range, signal),
       staleTime: 60_000,
     }),
+  reservations: (range: DashboardDateRange) =>
+    queryOptions({
+      queryKey: ["dashboard", "reservations", range],
+      queryFn: ({ signal }) => dashboardAPI.reservations(range, signal),
+      staleTime: 0,
+    }),
+  reservationSummary: (range: DashboardDateRange) =>
+    queryOptions({
+      queryKey: ["dashboard", "reservation-summary", range],
+      queryFn: ({ signal }) => dashboardAPI.reservationSummary(range, signal),
+      staleTime: 0,
+    }),
   timeSales: (range: DashboardDateRange) =>
     queryOptions({
       queryKey: ["dashboard", "time-sales", range],
@@ -92,6 +104,10 @@ export const useDashboardMong = (range: DashboardDateRange) =>
   useQuery(dashboardQueryOptions.mong(range));
 export const useDashboardPasses = (range: DashboardDateRange) =>
   useQuery(dashboardQueryOptions.passes(range));
+export const useDashboardReservations = (range: DashboardDateRange) =>
+  useQuery(dashboardQueryOptions.reservations(range));
+export const useDashboardReservationSummary = (range: DashboardDateRange) =>
+  useQuery(dashboardQueryOptions.reservationSummary(range));
 export const useDashboardTimeSales = (range: DashboardDateRange) =>
   useQuery(dashboardQueryOptions.timeSales(range));
 export const useDashboardTimeSaleSummary = (range: DashboardDateRange) =>

@@ -13,6 +13,8 @@ import mong from "./__fixtures__/mong-statistics.json";
 import totals from "./__fixtures__/mong-statistics-totals.json";
 import growthPasses from "./__fixtures__/growth-pass-statistics.json";
 import passes from "./__fixtures__/meemong-pass-statistics.json";
+import reservations from "./__fixtures__/reservation-statistics.json";
+import { validateRange } from "@/components/features/dashboard/statistics";
 import sales from "./__fixtures__/time-sale-menu-statistics.json";
 import presets from "./__fixtures__/presets.json";
 import payments from "./__fixtures__/payment-statistics.json";
@@ -25,10 +27,15 @@ const fixtures: Record<string, unknown> = {
   "mong-statistics": mong,
   "mong-statistics/totals": totals,
   "meemong-pass-statistics": passes,
+  "reservation-statistics": reservations,
+  "reservation-statistics/summary": {
+    meta: reservations.meta,
+    data: reservations.dataList[0],
+  },
   "time-sale-menu-statistics": sales,
   "time-sale-menu-statistics/summary": {
     meta: sales.meta,
-    data: { missedRequestChat: sales.dataList[0].designer.missedRequestChat },
+    data: sales.dataList[0],
   },
   presets,
   "payment-statistics": payments,
@@ -40,14 +47,25 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.test");
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) => {
+    vi.fn(async (url: string, init?: RequestInit) => {
       const { pathname, searchParams } = new URL(url);
       if (
-        (pathname.includes("/time-sale-menu-statistics") ||
+        (pathname.includes("/reservation-statistics") ||
+          pathname.includes("/time-sale-menu-statistics") ||
           pathname.endsWith("-pass-statistics")) &&
-        (Array.from(searchParams.keys()).some(
-          (key) => !["startDateKST", "endDateKST"].includes(key),
-        ) ||
+        ((init?.method ?? "GET") !== "GET" ||
+          init?.body != null ||
+          searchParams.size !== 2 ||
+          validateRange(
+            {
+              startDateKST: searchParams.get("startDateKST") ?? "",
+              endDateKST: searchParams.get("endDateKST") ?? "",
+            },
+            "2026-12-15",
+          ) ||
+          Array.from(searchParams.keys()).some(
+            (key) => !["startDateKST", "endDateKST"].includes(key),
+          ) ||
           Array.from(searchParams.values()).some(
             (date) => !/^\d{4}-\d{2}-\d{2}$/.test(date),
           ))
@@ -101,6 +119,8 @@ describe("dashboard server contracts", () => {
     ["mongTotals", "mong-statistics/totals"],
     ["growthPasses", "growth-pass-statistics"],
     ["passes", "meemong-pass-statistics"],
+    ["reservations", "reservation-statistics"],
+    ["reservationSummary", "reservation-statistics/summary"],
     ["timeSales", "time-sale-menu-statistics"],
     ["timeSaleSummary", "time-sale-menu-statistics/summary"],
     ["payments", "payment-statistics"],

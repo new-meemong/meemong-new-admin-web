@@ -1,0 +1,26 @@
+{
+  "meta": {
+    "startDateKST": "2026-07-20",
+    "endDateKST": "2026-07-20",
+    "timezone": "Asia/Seoul"
+  },
+  "dataCount": 1,
+  "dataList": [
+    {
+      "reservationRequestCount": 408,
+      "reservationWaitingCount": 1,
+      "reservationAcceptCount": 389,
+      "reservationAcceptedPastCount": 100,
+      "reservationCancelCount": 18,
+      "reservationAutoCancelCount": 12,
+      "reservationDirectCancelCount": 4,
+      "reviewCount": 9,
+      "modelReviewCount": 5,
+      "designerReviewCount": 4,
+      "reviewCountByReviewDate": 13,
+      "designerReviewCountByReviewDate": 7,
+      "modelReviewCountByReviewDate": 6,
+      "dateKST": "2026-07-20"
+    }
+  ]
+}

@@ -63,9 +63,12 @@ export default function HomeDashboard({
         </QueryState>
         <QueryState query={sales}>
           <Metric
-            label="리뷰특가 예약 완료"
-            value={formatNumber(sales.data ? sale.reserved : null, "건")}
-            detail={`고객 응답 기준 · 노출 ${formatNumber(sale.views, "회")}`}
+            label="리뷰특가 예약 요청"
+            value={formatNumber(
+              sales.data ? sale.reservationRequestCount : null,
+              "건",
+            )}
+            detail={`예약요청일 기준 · 메뉴 조회 ${formatNumber(sale.menuViewCount, "회")}`}
           />
         </QueryState>
       </div>
