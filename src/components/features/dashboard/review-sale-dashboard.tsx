@@ -18,7 +18,7 @@ import {
   Ranking,
   TrendChart,
 } from "./dashboard-widgets";
-import { ReservationMetrics } from "./reservation-dashboard";
+import { ReservationMetrics, ServiceReviewStats } from "./reservation-dashboard";
 
 export const saleSummary = (days: TimeSaleDay[]) =>
   days.reduce(
@@ -311,6 +311,10 @@ export default function ReviewSaleDashboard({
           />
         </Panel>
       </QueryState>
+      <ServiceReviewStats
+        stats={stats}
+        days={query.isSuccess ? days : undefined}
+      />
       <section
         className="dashboard-sections missed-request-section"
         aria-label="놓친요청"

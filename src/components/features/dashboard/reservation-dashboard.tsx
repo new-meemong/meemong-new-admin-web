@@ -1,6 +1,7 @@
 "use client";
 import type {
   DashboardDateRange,
+  ReservationDay,
   ReservationStatistics,
 } from "@/apis/dashboards/types";
 import {
@@ -120,6 +121,24 @@ export default function ReservationDashboard({
           />
         </Panel>
       </QueryState>
+      <ServiceReviewStats
+        stats={summary.isSuccess ? stats : undefined}
+        days={daily.isSuccess ? days : undefined}
+      />
+    </div>
+  );
+}
+
+export function ServiceReviewStats({
+  stats,
+  days,
+}: {
+  stats?: ReservationStatistics;
+  days?: ReservationDay[];
+}) {
+  if (!stats && !days) return null;
+  return (
+    <>
       <div className="dashboard-section-title">
         <h2>시술 후기</h2>
         <span>같은 후기를 두 날짜 기준으로 나누어 표시합니다.</span>
@@ -135,7 +154,7 @@ export default function ReservationDashboard({
                 : "해당 기간에 새로 작성된 후기"
             }
           >
-            {summary.isSuccess && stats && (
+            {stats && (
               <div className="dashboard-metrics three">
                 <Metric label="전체" value={formatNumber(stats[total], "건")} />
                 <Metric
@@ -145,7 +164,7 @@ export default function ReservationDashboard({
                 <Metric label="고객" value={formatNumber(stats[model], "건")} />
               </div>
             )}
-            {daily.isSuccess && (
+            {days && (
               <TrendChart
                 unit="건"
                 data={days}
@@ -159,6 +178,6 @@ export default function ReservationDashboard({
           </Panel>
         ))}
       </div>
-    </div>
+    </>
   );
 }

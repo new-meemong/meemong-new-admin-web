@@ -528,6 +528,35 @@ describe("dashboard page and query wiring", () => {
         undefined,
       );
   });
+  it("shows review sale period totals and daily trends by both review dates", () => {
+    client.setQueryData(dashboardQueryOptions.timeSaleSummary(range).queryKey, {
+      meta: sales.meta,
+      data: {
+        ...sales.dataList[0],
+        reviewCount: 21,
+        designerReviewCount: 8,
+        modelReviewCount: 13,
+        reviewCountByReviewDate: 17,
+        designerReviewCountByReviewDate: 6,
+        modelReviewCountByReviewDate: 11,
+      },
+    });
+    const html = render(<ReviewSaleDashboard range={range} />);
+    expect(html).toMatch(
+      /시술 후기[\s\S]*예약요청일 기준[\s\S]*21건[\s\S]*8건[\s\S]*13건[\s\S]*후기작성일 기준[\s\S]*17건[\s\S]*6건[\s\S]*11건/,
+    );
+    for (const suffix of ["", "ByReviewDate"]) {
+      expect(trendChart).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: sales.dataList,
+          lines: ["reviewCount", "designerReviewCount", "modelReviewCount"].map(
+            (key) => expect.objectContaining({ key: key + suffix }),
+          ),
+        }),
+        undefined,
+      );
+    }
+  });
   it("renders suspended designer names from both API formats, preferring displayName", () => {
     const names = [
       { DisplayName: "기존" },
