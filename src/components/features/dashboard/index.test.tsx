@@ -528,6 +528,37 @@ describe("dashboard page and query wiring", () => {
         undefined,
       );
   });
+  it("renders suspended designer names from both API formats, preferring displayName", () => {
+    const names = [
+      { DisplayName: "기존" },
+      { displayName: "신규" },
+      { displayName: "우선", DisplayName: "이전" },
+      { displayName: null, DisplayName: "대체" },
+      { displayName: null },
+    ];
+    client.setQueryData(dashboardQueryOptions.timeSaleSummary(range).queryKey, {
+      meta: sales.meta,
+      data: {
+        ...sales.dataList[0],
+        current: {
+          activeDesignerCount: 128,
+          activeMenuCount: 542,
+          exposureSuspendedDesignerCount: names.length,
+          exposureSuspendedDesignerList: names.map((name, index) => ({
+            userId: index + 1,
+            ...name,
+            companyName: "매장",
+          })),
+        },
+      },
+    });
+    const html = render(<ReviewSaleDashboard range={range} />);
+    ["기존", "신규", "우선", "대체", "—"].forEach((name, index) => {
+      expect(html).toContain(
+        `<tr><td>${index + 1}</td><td>${name}</td><td>매장</td></tr>`,
+      );
+    });
+  });
   it("uses legacy active counts without inventing suspended designers", () => {
     client.setQueryData(dashboardQueryOptions.timeSaleSummary(range).queryKey, {
       meta: sales.meta,

@@ -117,7 +117,7 @@ function SaleOverview({ stats }: { stats: TimeSaleSummary["data"] }) {
                 {current.exposureSuspendedDesignerList.map((user) => (
                   <tr key={user.userId}>
                     <td>{user.userId}</td>
-                    <td>{user.displayName ?? "—"}</td>
+                    <td>{user.displayName ?? user.DisplayName ?? "—"}</td>
                     <td>{user.companyName ?? "—"}</td>
                   </tr>
                 ))}
