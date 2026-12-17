@@ -8,7 +8,7 @@ import IcContentsMenu from "@/assets/icons/ic_contents_menu.svg";
 import IcPopupMenu from "@/assets/icons/ic_popup_menu.svg";
 import IcReportMenu from "@/assets/icons/ic_report_menu.svg";
 import IcUserMenu from "@/assets/icons/ic_user_menu.svg";
-import { Coins, LayoutDashboard, MessagesSquare, Package } from "lucide-react";
+import { CalendarX, Coins, LayoutDashboard, MessagesSquare, Package } from "lucide-react";
 import { signOutSupportAdmin } from "@/lib/firebase/support-chat";
 import { useSupportChatUnreadRoomCount } from "@/components/features/support-chat/use-support-chat-unread-room-count";
 import SideNav from "@/components/layouts/app-layout/side-nav";
@@ -63,6 +63,11 @@ function AppLayout({ children, className }: DefaultLayoutProps) {
           label={"대시보드"}
         />
         <SideNavItem href={"/user"} icon={<IcUserMenu />} label={"회원 관리"} />
+        <SideNavItem
+          href="/no-show-recipients"
+          icon={<CalendarX className="h-4 w-4" />}
+          label="노쇼 후기"
+        />
         <SideNavItem
           href={"/user-files"}
           icon={<IcContentsMenu />}

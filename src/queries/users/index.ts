@@ -2,6 +2,7 @@ import { ApiError } from "@/apis/core";
 import {
   GetUserBlockListResponse,
   GetUsersRequest,
+  NoShowParams,
   GetUsersResponse,
   UpdateUserBlockRequest,
   UpdateUserBlockResponse,
@@ -21,6 +22,14 @@ import {
 } from "@tanstack/react-query";
 
 import { IUserForm } from "@/models/users";
+
+export const useNoShowRecipients = (params: NoShowParams) =>
+  useQuery({
+    queryKey: ["NO_SHOW_RECIPIENTS", params],
+    queryFn: () => userAPI.getNoShowRecipients(params),
+    retry: false,
+    gcTime: 0,
+  });
 
 export const useGetUsersQuery = (
   params: GetUsersRequest,

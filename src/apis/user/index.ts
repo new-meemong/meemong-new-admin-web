@@ -1,4 +1,5 @@
 import {
+  LoginType,
   IUser,
   IUserBlockInfo,
   IUserForm,
@@ -15,6 +16,20 @@ import {
 import { fetcher } from "@/apis/core";
 
 const BASE_URL = "/api/v1/admins/users";
+
+export type NoShowParams = { page: number; size: number; phone?: string };
+
+type NoShowRecipient = {
+  id: number;
+  displayName: string | null;
+  role: UserListRoleType;
+  loginType: LoginType;
+  phone: string | null;
+  joinedAt: string;
+  withdrawnAt: string | null;
+  noShowCount: number;
+  lastNoShowReviewAt: string;
+};
 
 export type GetUsersRequest = {
   role?: UserListRoleType; // 1 | 2 (1: model, 2: designer)
@@ -62,6 +77,16 @@ export type UpdateUserResponse = { data: null };
 export const userAPI = {
   deletePhoto: (deleteUrl: string) =>
     fetcher<{ data: null }>(deleteUrl, { method: "DELETE" }),
+  getNoShowRecipients: ({ page, size, phone }: NoShowParams) =>
+    fetcher<{
+      page: number;
+      size: number;
+      hasNext: boolean;
+      dataList: NoShowRecipient[];
+    }>(`${BASE_URL}/no-show-recipients`, {
+      query: { page, size, ...(phone && { phone }) },
+      cache: "no-store",
+    }),
   getAll: async ({
     role,
     blockType,
