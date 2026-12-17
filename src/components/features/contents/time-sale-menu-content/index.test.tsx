@@ -8,7 +8,7 @@ import TimeSaleMenuContent from "./index";
 vi.mock("@/assets/icons/ic_search.svg", () => ({ default: () => null }));
 vi.mock("@/assets/icons/ic_refresh.svg", () => ({ default: () => null }));
 
-it("renders server review-special positions between nickname and title, preserving unknown and missing values", async () => {
+it("리뷰특가 목록의 직급 표시와 할인가·원가·정가 인증 열 순서를 확인한다", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -103,6 +103,20 @@ it("renders server review-special positions between nickname and title, preservi
         .slice(0, 4)
         .map((cell) => cell.textContent),
     ).toEqual(["메뉴 넘버", "닉네임", "직급", "제목"]);
+    const headers = Array.from(rows[0].children, (cell) => cell.textContent);
+    const priceStart = headers.indexOf("예약률") + 1;
+    expect(headers.slice(priceStart, priceStart + 4)).toEqual([
+      "할인가",
+      "원가",
+      "정가 인증",
+      "등록일",
+    ]);
+    expect(
+      Array.from(rows[1].children, (cell) => cell.textContent).slice(
+        priceStart,
+        priceStart + 3,
+      ),
+    ).toEqual(["5,000원", "10,000원", "-"]);
     // Figma 10996:32355: the position column is 90px wide.
     expect(
       (rows[0] as HTMLElement).style.gridTemplateColumns.split(" ")[2],

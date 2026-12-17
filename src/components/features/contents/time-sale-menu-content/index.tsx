@@ -193,14 +193,11 @@ const COLUMNS: ColumnDef<ITimeSaleMenu>[] = [
     enableSorting: false,
   },
   {
-    id: "priceVerification",
-    header: "정가 인증",
-    size: 100,
+    accessorKey: "discountPrice",
+    header: "할인가",
+    cell: (info) => formatPrice(info.getValue() as number),
+    size: 110,
     enableSorting: false,
-    cell: ({ row }) =>
-      row.original.priceVerification?.imageUrl
-        ? verificationLabels[row.original.priceVerification.status]
-        : "-",
   },
   {
     accessorKey: "originalPrice",
@@ -210,11 +207,14 @@ const COLUMNS: ColumnDef<ITimeSaleMenu>[] = [
     enableSorting: false,
   },
   {
-    accessorKey: "discountPrice",
-    header: "할인가",
-    cell: (info) => formatPrice(info.getValue() as number),
-    size: 110,
+    id: "priceVerification",
+    header: "정가 인증",
+    size: 100,
     enableSorting: false,
+    cell: ({ row }) =>
+      row.original.priceVerification?.imageUrl
+        ? verificationLabels[row.original.priceVerification.status]
+        : "-",
   },
   {
     accessorKey: "createdAt",
