@@ -81,7 +81,13 @@ beforeEach(() => {
           activeMenuCount: 542,
           exposureSuspendedDesignerCount: 1,
           exposureSuspendedDesignerList: [
-            { userId: 4567, displayName: null, companyName: "테스트 매장" },
+            {
+              userId: 4567,
+              displayName: null,
+              companyName: "테스트 매장",
+              designerInfoTimeSaleExposureSuspensionExpiresAt:
+                "2026-12-17T16:05:00Z",
+            },
           ],
         },
         missedRequestChat: {
@@ -584,7 +590,7 @@ describe("dashboard page and query wiring", () => {
     const html = render(<ReviewSaleDashboard range={range} />);
     ["기존", "신규", "우선", "대체", "—"].forEach((name, index) => {
       expect(html).toContain(
-        `<tr><td>${index + 1}</td><td>${name}</td><td>매장</td></tr>`,
+        `<tr><td>${index + 1}</td><td>${name}</td><td>매장</td><td>—</td><td>`,
       );
     });
   });
@@ -674,6 +680,8 @@ describe("dashboard page and query wiring", () => {
     expect(html).toContain("542개");
     for (const value of [
       "4567",
+      "2026-12-18 01:05",
+      "내역 보기",
       "테스트 매장",
       "예약 고민 중",
       "시술 시간 부족",

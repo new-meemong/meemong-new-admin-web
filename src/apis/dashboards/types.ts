@@ -190,6 +190,8 @@ export type TimeSaleSummary = {
       activeMenuCount: number;
       exposureSuspendedDesignerCount: number;
       exposureSuspendedDesignerList: {
+        designerInfoTimeSaleExposureSuspensionExpiresAt?: string | null;
+        timeSaleMenuReservationRequestIdList?: number[] | null;
         userId: number;
         displayName?: string | null;
         // 서버의 구버전 호환 변환이 적용된 응답은 첫 글자가 대문자다.
