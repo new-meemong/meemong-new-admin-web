@@ -36,9 +36,20 @@ export function updateDetail(params: Record<string, number | string | null>) {
   window.history.pushState(null, "", url);
   window.dispatchEvent(new Event(changed));
 }
+export function contentsTabId(params: URLSearchParams) {
+  // 기본 탭 변경 전에 공유된 빠른/일반 상세 링크에는 tabId가 없다.
+  return params.get("tabId") ?? (detailId(params, "postId") ? "0" : "7");
+}
+
 export function selectPost(
   postId: number | null,
   authorId: number | null = null,
 ) {
-  updateDetail({ postId, authorId, commentId: null, answerId: null });
+  updateDetail({
+    tabId: contentsTabId(new URLSearchParams(location.search)),
+    postId,
+    authorId,
+    commentId: null,
+    answerId: null,
+  });
 }

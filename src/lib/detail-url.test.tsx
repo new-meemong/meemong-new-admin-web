@@ -3,7 +3,12 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { CommentLink } from "@/components/features/contents/comment-link";
-import { detailId, selectPost, useDetailParams } from "./detail-url";
+import {
+  contentsTabId,
+  detailId,
+  selectPost,
+  useDetailParams,
+} from "./detail-url";
 
 it("opens a linked reply after mount and restores the selection on browser back", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -44,5 +49,23 @@ it("opens a linked reply after mount and restores the selection on browser back"
     host.remove();
     history.replaceState(null, "", "/");
     vi.unstubAllGlobals();
+  }
+});
+
+it.each([
+  ["/contents", "7"],
+  ["/contents?postId=91", "0"],
+  ["/contents?tabId=0", "0"],
+  ["/contents?tabId=7&postId=91", "7"],
+])("%s에서 상세를 열고 닫아도 같은 콘텐츠 탭을 유지한다", (url, tabId) => {
+  try {
+    history.replaceState(null, "", url);
+    expect(contentsTabId(new URLSearchParams(location.search))).toBe(tabId);
+    selectPost(92);
+    expect(new URLSearchParams(location.search).get("tabId")).toBe(tabId);
+    selectPost(null);
+    expect(location.search).toBe(`?tabId=${tabId}`);
+  } finally {
+    history.replaceState(null, "", "/");
   }
 });

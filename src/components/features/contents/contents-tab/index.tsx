@@ -16,15 +16,15 @@ function ContentsTab({ className, ...props }: ContentsTabProps) {
     value: ContentsCategoryType;
     label: string;
   }[] = [
-    { value: "0", label: "빠른/일반" },
+    { value: "7", label: "리뷰특가" },
+    { value: "4", label: "모집공고" },
     { value: "1", label: "빠른/프리미엄" },
+    { value: "0", label: "빠른/일반" },
+    { value: "8", label: "헤어컨설팅v3" },
+    { value: "6", label: "헤어컨설팅" },
+    { value: "5", label: "샴푸실" },
     { value: "2", label: "구인공고" },
     { value: "3", label: "이력서" },
-    { value: "4", label: "모집공고" },
-    { value: "5", label: "샴푸실" },
-    { value: "6", label: "헤어컨설팅" },
-    { value: "8", label: "v3 헤어컨설팅" },
-    { value: "7", label: "리뷰특가" },
   ];
 
   return (

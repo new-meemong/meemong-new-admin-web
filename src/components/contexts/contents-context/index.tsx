@@ -1,5 +1,5 @@
 "use client";
-import { useDetailParams, updateDetail } from "@/lib/detail-url";
+import { contentsTabId, useDetailParams, updateDetail } from "@/lib/detail-url";
 
 import React, { createContext, useContext } from "react";
 
@@ -13,7 +13,7 @@ const ContentsContext = createContext<ContentsContextType | undefined>(
 );
 
 export function ContentsProvider({ children }: { children: React.ReactNode }) {
-  const tabId = useDetailParams().get("tabId") ?? "0";
+  const tabId = contentsTabId(useDetailParams());
   const setTabId = (id: string) =>
     updateDetail({
       tabId: id,
