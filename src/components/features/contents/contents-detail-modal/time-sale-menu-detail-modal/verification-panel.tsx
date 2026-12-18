@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { TimeSaleMenuInfo } from "../../time-sale-menu-app-preview/menu-info";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -227,6 +228,7 @@ export function VerificationPanel({
                   </p>
                 )}
               </div>
+              <TimeSaleMenuInfo menu={menu} />
             </div>
           </div>
         </section>

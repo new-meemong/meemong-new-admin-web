@@ -257,3 +257,34 @@ it.each([
     );
   },
 );
+
+it("정가인증에 매장명과 앱 시술명, 커트 옵션을 함께 표시한다", () => {
+  const host = document.createElement("div");
+  host.innerHTML = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <VerificationPanel
+        menu={
+          {
+            originalPrice: 10000,
+            discountPrice: 7000,
+            designer: { companyName: " 테스트 살롱 " },
+            treatmentType: "두피케어",
+            cutOption: "컷트 포함",
+          } as ITimeSaleMenu
+        }
+        onSaved={vi.fn()}
+        onReload={vi.fn()}
+        onNext={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  expect(
+    Array.from(host.querySelectorAll("dl dt"), (label) => [
+      label.textContent,
+      label.nextElementSibling?.textContent,
+    ]),
+  ).toEqual([
+    ["매장명", "테스트 살롱"],
+    ["시술 종류", "헤드스파, 컷트 포함"],
+  ]);
+});

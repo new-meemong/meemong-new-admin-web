@@ -2,7 +2,8 @@
 
 import React, { useRef, useState } from "react";
 import Image from "next/image";
-import { formatTimeSaleMenuAppTreatmentType } from "@/utils/timeSaleMenus";
+import { menuStoreName } from "@/utils/timeSaleMenus";
+import { TimeSaleMenuInfo } from "./menu-info";
 import { UserFileType } from "@/models/userFiles";
 import localFont from "next/font/local";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
@@ -82,16 +83,11 @@ export default function TimeSaleMenuAppPreview({
             100,
         )
       : null;
-  const storeName = menu.designer?.companyName?.trim() || "매장명 미등록";
   const designerName = menu.designer?.displayName?.trim() || "디자이너";
   const address = [menu.designer?.address, menu.designer?.address2]
     .map((value) => value?.trim())
     .filter(Boolean)
     .join(" ");
-  const treatmentLabel = formatTimeSaleMenuAppTreatmentType(menu.treatmentType);
-  const treatment = [treatmentLabel, menu.cutOption?.trim()]
-    .filter(Boolean)
-    .join(", ");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -206,24 +202,7 @@ export default function TimeSaleMenuAppPreview({
                   {menu.description.trim()}
                 </p>
               )}
-              <dl className="mt-3 space-y-2 rounded-xl bg-[#F8F9FB] p-3 text-[14px]">
-                <div className="flex">
-                  <dt className="w-[68px] shrink-0 font-semibold leading-[22px] text-[#99A2AD]">
-                    매장명
-                  </dt>
-                  <dd className="min-w-0 break-words leading-5 text-[#525A66]">
-                    {storeName}
-                  </dd>
-                </div>
-                <div className="flex">
-                  <dt className="w-[68px] shrink-0 font-semibold leading-[22px] text-[#99A2AD]">
-                    시술 종류
-                  </dt>
-                  <dd className="min-w-0 break-words leading-5 text-[#525A66]">
-                    {treatment}
-                  </dd>
-                </div>
-              </dl>
+              <TimeSaleMenuInfo menu={menu} />
             </div>
             <div
               ref={tabBarRef}
@@ -314,7 +293,7 @@ export default function TimeSaleMenuAppPreview({
                     매장 정보
                   </h5>
                   <p className="text-[14px] font-semibold leading-[22px] text-[#525A66]">
-                    {storeName}
+                    {menuStoreName(menu)}
                   </p>
                   <p className="mt-1 rounded-[10px] border border-[#EFF1F4] p-3 text-[14px] leading-5 text-[#525A66]">
                     {address || "주소 정보가 없습니다."}

@@ -33,6 +33,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
+  menuStoreName,
   formatTimeSaleMenuReservationRate,
   formatTimeSaleMenuAnalysisTreatmentType,
 } from "@/utils/timeSaleMenus";
@@ -160,12 +161,27 @@ const COLUMNS: ColumnDef<ITimeSaleMenu>[] = [
         info.getValue() as string | null,
       );
       return (
-        <span className="block truncate" title={label}>
+        <span className="block whitespace-normal break-keep" title={label}>
           {label}
         </span>
       );
     },
-    size: 185,
+    size: 88,
+    enableSorting: false,
+  },
+  {
+    id: "companyName",
+    accessorFn: menuStoreName,
+    header: "매장명",
+    cell: (info) => {
+      const name = info.getValue<string>();
+      return (
+        <span className="block truncate" title={name}>
+          {name}
+        </span>
+      );
+    },
+    size: 180,
     enableSorting: false,
   },
   ...(
@@ -178,7 +194,7 @@ const COLUMNS: ColumnDef<ITimeSaleMenu>[] = [
     ([accessorKey, header]): ColumnDef<ITimeSaleMenu> => ({
       accessorKey,
       header,
-      size: 95,
+      size: 56,
       enableSorting: false,
       cell: (info) =>
         (info.getValue() as number | undefined)?.toLocaleString("ko-KR") ?? "-",
@@ -189,27 +205,27 @@ const COLUMNS: ColumnDef<ITimeSaleMenu>[] = [
     header: "예약률",
     cell: (info) =>
       formatTimeSaleMenuReservationRate(info.getValue() as number | undefined),
-    size: 95,
+    size: 68,
     enableSorting: false,
   },
   {
     accessorKey: "discountPrice",
     header: "할인가",
     cell: (info) => formatPrice(info.getValue() as number),
-    size: 110,
+    size: 88,
     enableSorting: false,
   },
   {
     accessorKey: "originalPrice",
     header: "원가",
     cell: (info) => formatPrice(info.getValue() as number),
-    size: 110,
+    size: 88,
     enableSorting: false,
   },
   {
     id: "priceVerification",
     header: "정가 인증",
-    size: 100,
+    size: 68,
     enableSorting: false,
     cell: ({ row }) =>
       row.original.priceVerification?.imageUrl
@@ -220,13 +236,13 @@ const COLUMNS: ColumnDef<ITimeSaleMenu>[] = [
     accessorKey: "createdAt",
     header: "등록일",
     cell: (info) => formatDate(info.getValue() as string, "YY.MM.DD") ?? "-",
-    size: 100,
+    size: 72,
     enableSorting: false,
   },
   {
     accessorKey: "updatedAt",
     header: "최종수정일",
-    size: 110,
+    size: 72,
     enableSorting: false,
     cell: (info) => formatDate(info.getValue() as string, "YY.MM.DD") ?? "-",
   },
@@ -557,7 +573,8 @@ export default function TimeSaleMenuContent({
         <p role="status">리뷰특가를 불러오는 중입니다.</p>
       ) : (
         <div className="overflow-x-auto">
-          <div className="min-w-[1480px]">
+          {/* 시술 종류와 조회수부터 마지막 열까지 헤더와 본문의 여백을 함께 줄인다. */}
+          <div className="min-w-[1377px] [&_.grid>div:nth-child(5)]:px-1 [&_.grid>div:nth-child(n+7)]:px-1">
             <CommonTable<ITimeSaleMenu>
               data={getTimeSaleMenusQuery.data?.content ?? []}
               columns={COLUMNS}

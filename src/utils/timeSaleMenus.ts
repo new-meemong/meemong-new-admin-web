@@ -1,3 +1,9 @@
+import type { ITimeSaleMenu } from "@/models/timeSaleMenus";
+
+export function menuStoreName(menu: ITimeSaleMenu) {
+  return menu.designer?.companyName?.trim() || "매장명 미등록";
+}
+
 export function formatReservationTime(time: string): string {
   const compactTimeMatch = time.match(/^(\d{2})(\d{2})$/);
   if (compactTimeMatch) {

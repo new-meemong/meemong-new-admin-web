@@ -8,7 +8,7 @@ import TimeSaleMenuContent from "./index";
 vi.mock("@/assets/icons/ic_search.svg", () => ({ default: () => null }));
 vi.mock("@/assets/icons/ic_refresh.svg", () => ({ default: () => null }));
 
-it("리뷰특가 목록의 직급 표시와 할인가·원가·정가 인증 열 순서를 확인한다", async () => {
+it("리뷰특가 목록의 직급·매장명 표시와 할인가·원가·정가 인증 열 순서를 확인한다", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -53,6 +53,7 @@ it("리뷰특가 목록의 직급 표시와 할인가·원가·정가 인증 열
                 designer: {
                   displayName: `작성자${index}`,
                   timeSalePosition: position,
+                  companyName: index === 0 ? " 테스트점 " : " ",
                 },
                 originalPrice: 10000,
                 discountPrice: 5000,
@@ -104,6 +105,15 @@ it("리뷰특가 목록의 직급 표시와 할인가·원가·정가 인증 열
         .map((cell) => cell.textContent),
     ).toEqual(["메뉴 넘버", "닉네임", "직급", "제목"]);
     const headers = Array.from(rows[0].children, (cell) => cell.textContent);
+    const storeIndex = headers.indexOf("매장명");
+    expect(headers.slice(storeIndex - 1, storeIndex + 2)).toEqual([
+      "시술 종류",
+      "매장명",
+      "조회수",
+    ]);
+    expect(rows[1].children[storeIndex].textContent).toBe("테스트점");
+    expect(rows[2].children[storeIndex].textContent).toBe("매장명 미등록");
+    expect(rows.at(-1)?.children[storeIndex].textContent).toBe("매장명 미등록");
     const priceStart = headers.indexOf("예약률") + 1;
     expect(headers.slice(priceStart, priceStart + 4)).toEqual([
       "할인가",
