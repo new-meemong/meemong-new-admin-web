@@ -98,6 +98,7 @@ function AppLayout({ children, className }: DefaultLayoutProps) {
               badgeCount: supportChatUnreadRooms,
             },
             { href: "/support-chat-faq", label: "챗봇 FAQ" },
+            { href: "/faqs", label: "앱 FAQ" },
           ]}
         />
         <SideNavItem
