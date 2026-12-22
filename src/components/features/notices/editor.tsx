@@ -90,7 +90,7 @@ export function NoticeEditor({
     if (invalidPinPeriod(draft, changes, now))
       return setError("고정 종료 일시는 현재와 게시 일시보다 늦어야 합니다.");
     const action = draft.isHidden
-      ? "내림 상태로 저장"
+      ? "비공개로 저장"
       : published > now
         ? "예약 게시"
         : original && !original.isHidden
@@ -150,7 +150,7 @@ export function NoticeEditor({
                   )
                 }
               />{" "}
-              내리기
+              비공개
             </label>
             <label>
               <input

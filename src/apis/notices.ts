@@ -4,7 +4,7 @@ import { serializeBlocks, type Block, type Target } from "./app-content";
 export const statuses = {
   PUBLISHED: "게시 중",
   SCHEDULED: "예약",
-  HIDDEN: "내림",
+  HIDDEN: "비공개",
 };
 type Status = keyof typeof statuses;
 export type Filters = {
