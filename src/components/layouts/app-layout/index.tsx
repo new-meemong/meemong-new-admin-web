@@ -99,6 +99,7 @@ function AppLayout({ children, className }: DefaultLayoutProps) {
             },
             { href: "/support-chat-faq", label: "챗봇 FAQ" },
             { href: "/faqs", label: "앱 FAQ" },
+            { href: "/notices", label: "공지 관리" },
           ]}
         />
         <SideNavItem

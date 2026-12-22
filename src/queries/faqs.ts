@@ -26,6 +26,3 @@ export function useFaqChange() {
     },
   });
 }
-export function useFaqUpload() {
-  return useMutation({ mutationFn: faqs.upload });
-}
