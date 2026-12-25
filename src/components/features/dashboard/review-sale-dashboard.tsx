@@ -273,7 +273,7 @@ export default function ReviewSaleDashboard({
       </QueryState>
       <ReservationFeeStats
         total={stats?.reservationFee}
-        days={query.isSuccess ? days : undefined}
+        days={query.isSuccess ? [...days].reverse() : undefined}
       />
       <QueryState query={query}>
         <Panel
