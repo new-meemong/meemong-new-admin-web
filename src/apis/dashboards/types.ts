@@ -1,3 +1,4 @@
+import type { ReservationFee } from "@/models/timeSaleMenus";
 export type DashboardRole = "model" | "designer" | "unknown";
 export type DashboardRoleFilter = "all" | "model" | "designer";
 export type RoleCounts = Record<DashboardRole, number>;
@@ -153,6 +154,7 @@ export type ReservationSummary = {
 };
 
 type TimeSaleStatistics = ReservationStatistics & {
+  reservationFee?: ReservationFee;
   menuViewCount: number;
   reservationLinkClickCount: number;
   reservationRequestCounts: {

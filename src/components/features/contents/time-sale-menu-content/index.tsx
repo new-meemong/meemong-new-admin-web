@@ -34,6 +34,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   menuStoreName,
+  formatMenuFee,
+  reservationFeeMetrics,
   formatTimeSaleMenuReservationRate,
   formatTimeSaleMenuAnalysisTreatmentType,
 } from "@/utils/timeSaleMenus";
@@ -198,6 +200,15 @@ const COLUMNS: ColumnDef<ITimeSaleMenu>[] = [
       enableSorting: false,
       cell: (info) =>
         (info.getValue() as number | undefined)?.toLocaleString("ko-KR") ?? "-",
+    }),
+  ),
+  ...reservationFeeMetrics.map(
+    (metric): ColumnDef<ITimeSaleMenu> => ({
+      id: metric.amount,
+      header: `수수료 ${metric.label}`,
+      size: 156,
+      enableSorting: false,
+      cell: ({ row }) => formatMenuFee(row.original.reservationFee, metric),
     }),
   ),
   {
@@ -545,7 +556,8 @@ export default function TimeSaleMenuContent({
       )}
       <p className="text-sm text-muted-foreground">
         조건을 선택한 후 검색 버튼을 누르면 적용됩니다. 조회수·요청수·수락수와
-        예약률은 누적 기준입니다.
+        예약률은 누적 기준입니다. 수수료는 예약 수락일 기준이며, 수락일을
+        지정하지 않으면 전체 누적입니다.
       </p>
       {getTimeSaleMenusQuery.data && (
         <p role="status" className="min-h-5 text-sm text-muted-foreground">
@@ -574,7 +586,7 @@ export default function TimeSaleMenuContent({
       ) : (
         <div className="overflow-x-auto">
           {/* 시술 종류와 조회수부터 마지막 열까지 헤더와 본문의 여백을 함께 줄인다. */}
-          <div className="min-w-[1377px] [&_.grid>div:nth-child(5)]:px-1 [&_.grid>div:nth-child(n+7)]:px-1">
+          <div className="min-w-[1845px] [&_.grid>div:nth-child(5)]:px-1 [&_.grid>div:nth-child(n+7)]:px-1">
             <CommonTable<ITimeSaleMenu>
               data={getTimeSaleMenusQuery.data?.content ?? []}
               columns={COLUMNS}

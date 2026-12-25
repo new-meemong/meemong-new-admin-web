@@ -18,6 +18,7 @@ import {
   Ranking,
   TrendChart,
 } from "./dashboard-widgets";
+import { ReservationFeeStats } from "./reservation-fee-stats";
 import { ReservationHistory, formatKstTime } from "./reservation-history";
 import {
   ReservationMetrics,
@@ -270,6 +271,10 @@ export default function ReviewSaleDashboard({
       <QueryState query={summary}>
         {stats && <SaleOverview stats={stats} />}
       </QueryState>
+      <ReservationFeeStats
+        total={stats?.reservationFee}
+        days={query.isSuccess ? days : undefined}
+      />
       <QueryState query={query}>
         <Panel
           title="성과 추이"

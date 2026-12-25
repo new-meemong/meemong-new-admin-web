@@ -1,3 +1,4 @@
+import type { ReservationFee } from "@/models/timeSaleMenus";
 import { fetcher } from "@/apis/core";
 
 export type ReservationStatus =
@@ -15,6 +16,7 @@ export type ReservationFilters = {
 };
 
 export type ReservationRequest = {
+  reservationFee?: ReservationFee;
   id: number;
   customerUserDisplayName: string | null;
   timeSaleMenuName: string | null;

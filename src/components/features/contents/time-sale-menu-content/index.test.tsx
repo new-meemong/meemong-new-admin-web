@@ -55,6 +55,14 @@ it("리뷰특가 목록의 직급·매장명 표시와 할인가·원가·정가
                   timeSalePosition: position,
                   companyName: index === 0 ? " 테스트점 " : " ",
                 },
+                reservationFee: {
+                  chargedMongAmount: 1100,
+                  chargedCount: 10,
+                  refundedMongAmount: 110,
+                  refundedCount: 1,
+                  netUsedMongAmount: 990,
+                  netUsedCount: 9,
+                },
                 originalPrice: 10000,
                 discountPrice: 5000,
                 createdAt: "2026-11-17",
@@ -114,6 +122,13 @@ it("리뷰특가 목록의 직급·매장명 표시와 할인가·원가·정가
     expect(rows[1].children[storeIndex].textContent).toBe("테스트점");
     expect(rows[2].children[storeIndex].textContent).toBe("매장명 미등록");
     expect(rows.at(-1)?.children[storeIndex].textContent).toBe("매장명 미등록");
+    for (const [header, value] of [
+      ["수수료 차감량", "1,100몽 (10건)"],
+      ["수수료 반환량", "110몽 (1건)"],
+      ["수수료 순소비량", "990몽 (9건)"],
+    ]) {
+      expect(rows[1].children[headers.indexOf(header)].textContent).toBe(value);
+    }
     const priceStart = headers.indexOf("예약률") + 1;
     expect(headers.slice(priceStart, priceStart + 4)).toEqual([
       "할인가",

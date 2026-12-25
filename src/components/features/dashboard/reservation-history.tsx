@@ -1,5 +1,7 @@
 "use client";
 
+import { reservationFeeMetrics } from "@/utils/timeSaleMenus";
+import { formatNumber } from "./statistics";
 import { useState } from "react";
 import type { TimeSaleSummary } from "@/apis/dashboards/types";
 import type {
@@ -173,6 +175,7 @@ function HistoryContent({ designer }: { designer: Designer }) {
                 "메뉴",
                 "예약 일시",
                 "상태",
+                ...reservationFeeMetrics.map(({ label }) => `수수료 ${label}`),
                 "처리 일시",
                 "거절 사유",
               ].map((title) => (
@@ -202,6 +205,11 @@ function HistoryContent({ designer }: { designer: Designer }) {
                   </td>
                   <td>{formatKstTime(row.reservationStartAt)}</td>
                   <td className="font-semibold">{labels[row.status]}</td>
+                  {reservationFeeMetrics.map(({ amount }) => (
+                    <td key={amount}>
+                      {formatNumber(row.reservationFee?.[amount], "몽")}
+                    </td>
+                  ))}
                   <td>{formatKstTime(processedAt(row))}</td>
                   <td>
                     <div className="max-w-48 whitespace-normal break-all">

@@ -90,7 +90,20 @@ export interface ITimeSaleMenuUserInfo {
   deletedAt: string | null;
 }
 
+export type ReservationFee = {
+  chargedMongAmount: number;
+  refundedMongAmount: number;
+  netUsedMongAmount: number;
+};
+
+export type MenuReservationFee = ReservationFee & {
+  chargedCount: number;
+  refundedCount: number;
+  netUsedCount: number;
+};
+
 export interface ITimeSaleMenu {
+  reservationFee?: MenuReservationFee;
   priceVerification?: MenuPriceVerification;
   priceVerificationDecisionList?: MenuPriceVerification[];
   id: number;

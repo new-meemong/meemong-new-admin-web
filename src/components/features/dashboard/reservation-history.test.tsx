@@ -30,7 +30,15 @@ it("열 때만 인증 조회하고 다음 페이지까지 원인 ID만 표시하
     return Response.json({
       dataList: (calls.length === 1 ? [44, 43, 42] : [41]).map((id) => ({
         id,
-        status: "REJECTED",
+        status: id === 44 ? "CANCELED" : "REJECTED",
+        reservationFee:
+          id === 44
+            ? {
+                chargedMongAmount: 110,
+                refundedMongAmount: 110,
+                netUsedMongAmount: 0,
+              }
+            : undefined,
         createdAt: "2026-12-01T16:00:00Z",
         rejectedAt: "2026-12-01T16:05:00Z",
       })),
@@ -64,6 +72,9 @@ it("열 때만 인증 조회하고 다음 페이지까지 원인 ID만 표시하
       expect(document.querySelectorAll("tbody tr")).toHaveLength(4),
     );
     expect(more()).toBeUndefined();
+    expect(document.querySelector("tbody tr")?.textContent).toContain(
+      "취소110몽110몽0몽",
+    );
     expect(
       Array.from(document.querySelectorAll("tbody td:first-child")).map((td) =>
         td.textContent?.trim(),

@@ -671,6 +671,37 @@ describe("dashboard page and query wiring", () => {
       undefined,
     );
   });
+  it("수수료 합계는 summary를 사용하고 반환일의 음수 순소비량을 유지한다", () => {
+    client.setQueryData(dashboardQueryOptions.timeSales(range).queryKey, {
+      ...sales,
+      dataList: [
+        {
+          ...sales.dataList[0],
+          dateKST: "2026-09-10",
+          reservationFee: {
+            chargedMongAmount: 0,
+            refundedMongAmount: 110,
+            netUsedMongAmount: -110,
+          },
+        },
+      ],
+    });
+    client.setQueryData(dashboardQueryOptions.timeSaleSummary(range).queryKey, {
+      data: {
+        ...sales.dataList[0],
+        reservationFee: {
+          chargedMongAmount: 110,
+          refundedMongAmount: 110,
+          netUsedMongAmount: 0,
+        },
+      },
+    });
+    const html = render(<ReviewSaleDashboard range={range} />);
+    expect(html).toContain("기간 순소비량</div><strong>0몽");
+    expect(html).toContain(
+      "<td>2026-09-10</td><td>0몽</td><td>110몽</td><td>-110몽</td>",
+    );
+  });
   it("renders both review-sale roles and customer free-text responses", () => {
     const html = render(<ReviewSaleDashboard range={range} />);
     expect(html).toMatch(

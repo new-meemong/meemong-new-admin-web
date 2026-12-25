@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  formatMenuFee,
+  reservationFeeMetrics,
   formatTimeSaleMenuReservationRate,
   formatTimeSaleMenuAnalysisTreatmentType,
 } from "@/utils/timeSaleMenus";
@@ -272,6 +274,7 @@ export default function TimeSaleMenuDetailModal({
                     </summary>
                     <TimeSaleMenuAdminInfoPanel
                       timeSaleMenu={currentTimeSaleMenu}
+                      cumulativeFee={detail?.reservationFee}
                     />
                   </details>
                 </section>
@@ -410,7 +413,10 @@ function TimeSaleMenuUserInfoPanel({
 
 function TimeSaleMenuAdminInfoPanel({
   timeSaleMenu,
+  cumulativeFee,
 }: {
+  // 목록의 수락일 필터가 적용된 값을 누적 수수료로 표시하지 않는다.
+  cumulativeFee: ITimeSaleMenu["reservationFee"];
   timeSaleMenu: ITimeSaleMenu;
 }) {
   const reservationSlots = timeSaleMenu.reservationSlots
@@ -452,6 +458,14 @@ function TimeSaleMenuAdminInfoPanel({
         label="예약률 (수락수/조회수)"
         value={formatTimeSaleMenuReservationRate(timeSaleMenu.reservationRate)}
       />
+      {reservationFeeMetrics.map((metric) => (
+        <CommonForm.ReadonlyRow
+          key={metric.amount}
+          stacked
+          label={`누적 수수료 ${metric.label}`}
+          value={formatMenuFee(cumulativeFee, metric)}
+        />
+      ))}
       <CommonForm.ReadonlyRow
         stacked
         label="링크 클릭수"

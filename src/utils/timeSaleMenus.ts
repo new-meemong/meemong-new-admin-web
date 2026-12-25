@@ -1,4 +1,18 @@
-import type { ITimeSaleMenu } from "@/models/timeSaleMenus";
+import type { ITimeSaleMenu, MenuReservationFee } from "@/models/timeSaleMenus";
+
+export const reservationFeeMetrics = [
+  { label: "차감량", amount: "chargedMongAmount", count: "chargedCount" },
+  { label: "반환량", amount: "refundedMongAmount", count: "refundedCount" },
+  { label: "순소비량", amount: "netUsedMongAmount", count: "netUsedCount" },
+] as const;
+
+export function formatMenuFee(
+  fee: MenuReservationFee | undefined,
+  { amount, count }: (typeof reservationFeeMetrics)[number],
+) {
+  if (!fee) return "—";
+  return `${fee[amount].toLocaleString("ko-KR")}몽 (${fee[count].toLocaleString("ko-KR")}건)`;
+}
 
 export function menuStoreName(menu: ITimeSaleMenu) {
   return menu.designer?.companyName?.trim() || "매장명 미등록";
