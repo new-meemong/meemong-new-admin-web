@@ -7,8 +7,13 @@ import type { TimeSaleSummary } from "@/apis/dashboards/types";
 import type {
   ReservationRequest,
   ReservationStatus,
+  SuspensionType,
+  SuspensionCause,
 } from "@/apis/timeSaleMenus/reservation-requests";
-import { useReservationRequests } from "@/queries/timeSaleMenus/reservation-requests";
+import {
+  useReservationRequests,
+  useReservationSuspension,
+} from "@/queries/timeSaleMenus/reservation-requests";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -45,6 +50,70 @@ const labels: Record<ReservationStatus, string> = {
   EXPIRED: "만료",
 };
 
+const colors = {
+  purple: "bg-[#f7f0ff] border-[#8a6aff59] text-[#8a6aff]",
+  red: "bg-[#fff1f6] border-[#f21a4559] text-[#f21a45]",
+  blue: "bg-[#ebf3ff] border-[#0079ff59] text-[#0079ff]",
+};
+
+function Tag({
+  tone,
+  children,
+}: {
+  tone: keyof typeof colors;
+  children: string;
+}) {
+  return (
+    <span
+      className={`inline-flex whitespace-nowrap rounded-md border px-1.5 py-0.5 text-xs leading-[18px] font-semibold ${colors[tone]}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function SuspensionTag({ type }: { type?: SuspensionType | null }) {
+  switch (type) {
+    case "CONSECUTIVE_TIMEOUT":
+      return <Tag tone="red">18시간 만료 연속 정지</Tag>;
+    case "CUMULATIVE_FAILURE":
+    case "CONSECUTIVE_FAILURE":
+      return <Tag tone="purple">거절 누적 정지</Tag>;
+    default:
+      return <>—</>;
+  }
+}
+
+function Status({ row }: { row: SuspensionCause | ReservationRequest }) {
+  if (row.status === "EXPIRED") {
+    if (row.expireReason === "TIMEOUT")
+      return <Tag tone="red">18시간 만료</Tag>;
+    if (row.expireReason === "RESERVATION_TIME")
+      return <Tag tone="purple">시술시간 만료</Tag>;
+  }
+  if (row.status === "CANCELED") {
+    if (row.canceledByUserRole === "DESIGNER")
+      return <Tag tone="purple">디자이너 취소</Tag>;
+    if (row.canceledByUserRole === "CUSTOMER") {
+      // 정지 원인 응답에는 수락 시각이 없다. 명시적인 null만 수락 전으로 본다.
+      const acceptedAt = "acceptedAt" in row ? row.acceptedAt : undefined;
+      if (acceptedAt === null) return <Tag tone="blue">수락 전 고객 취소</Tag>;
+      if (acceptedAt && Number.isFinite(Date.parse(acceptedAt)))
+        return <Tag tone="blue">수락 후 고객 취소</Tag>;
+      return <Tag tone="blue">고객 취소</Tag>;
+    }
+  }
+  if (row.status === "REJECTED") return <Tag tone="purple">거절</Tag>;
+  return <>{labels[row.status]}</>;
+}
+
+const cancelReasons = {
+  NO_SHOW: "노쇼",
+  LATE: "지각",
+  OTHER: "기타",
+  CHAT_CLOSED: "채팅 종료에 따른 취소",
+};
+
 function processedAt(row: ReservationRequest) {
   return {
     WAITING: null,
@@ -69,53 +138,84 @@ export function ReservationHistory({ designer }: { designer: Designer }) {
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-6xl max-h-[90vh] overflow-y-auto grid-cols-1 text-sm">
-        <DialogHeader>
-          <DialogTitle>{name} · 리뷰특가 예약 요청 내역</DialogTitle>
-          <DialogDescription>
-            회원 #{designer.userId} · {designer.companyName ?? "—"} · 정지 종료{" "}
-            {formatKstTime(
-              designer.designerInfoTimeSaleExposureSuspensionExpiresAt,
-            )}{" "}
-            (KST)
-          </DialogDescription>
-        </DialogHeader>
-        <HistoryContent designer={designer} />
+        <HistoryContent designer={designer} name={name} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function HistoryContent({ designer }: { designer: Designer }) {
-  const causes = designer.timeSaleMenuReservationRequestIdList ?? [];
+function HistoryContent({
+  designer,
+  name,
+}: {
+  designer: Designer;
+  name: string;
+}) {
+  const suspension = useReservationSuspension(designer.userId);
+  const current = suspension.isError ? undefined : suspension.data;
+  const causes = current?.suspensionType ? current.suspensionCauseList : [];
   const [status, setStatus] = useState<ReservationStatus | "">("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [range, setRange] = useState({ start: "", end: "" });
-  const query = useReservationRequests({
-    designerUserId: designer.userId,
-    status: status || undefined,
-    createdAtStartKST: range.start || undefined,
-    createdAtEndKST: range.end || undefined,
-  });
+  const [searchRevision, setSearchRevision] = useState(0);
+  const query = useReservationRequests(
+    {
+      designerUserId: designer.userId,
+      status: status || undefined,
+      createdAtStartKST: range.start || undefined,
+      createdAtEndKST: range.end || undefined,
+    },
+    searchRevision,
+  );
   const rows = query.data?.pages.flatMap((page) => page.dataList) ?? [];
   return (
     <>
-      {causes.length > 0 ? (
+      <DialogHeader>
+        <DialogTitle>{name} · 리뷰특가 예약 요청 내역</DialogTitle>
+        <DialogDescription>
+          회원 #{designer.userId} · {designer.companyName ?? "—"}
+          {current?.suspensionExpiresAt && (
+            <> · 정지 종료 {formatKstTime(current.suspensionExpiresAt)} (KST)</>
+          )}
+        </DialogDescription>
+      </DialogHeader>
+      {suspension.isError && (
+        <div role="alert">
+          정지 원인 확인 불가{" "}
+          <Button
+            variant="outline"
+            disabled={suspension.isFetching}
+            onClick={() => suspension.refetch()}
+          >
+            다시 시도
+          </Button>
+        </div>
+      )}
+      {current?.suspensionType && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-rose-50 px-4 py-3 text-rose-800">
-          <strong>현재 정지 원인 {causes.length}건</strong>
-          {causes.map((id) => (
-            <span key={id} className="rounded bg-white px-2 py-1 font-medium">
-              #{id}
+          <SuspensionTag type={current.suspensionType} />
+          <strong>
+            {causes.length
+              ? `현재 정지 원인 ${causes.length}건`
+              : "정지 원인 확인 불가"}
+          </strong>
+          {causes.map((row) => (
+            <span
+              key={row.id}
+              className="inline-flex items-center gap-2 rounded bg-white px-2 py-1 font-medium"
+            >
+              #{row.id}
+              <Status row={row} />
             </span>
           ))}
         </div>
-      ) : (
-        <p className="text-gray-600">현재 정지 원인을 확인할 수 없습니다.</p>
       )}
       <form
         className="flex flex-wrap items-center gap-2 text-sm"
         onSubmit={(event) => {
           event.preventDefault();
+          setSearchRevision((value) => value + 1);
           setRange({ start, end });
         }}
       >
@@ -158,6 +258,7 @@ function HistoryContent({ designer }: { designer: Designer }) {
             setStatus("");
             setStart("");
             setEnd("");
+            setSearchRevision((value) => value + 1);
             setRange({ start: "", end: "" });
           }}
         >
@@ -177,15 +278,27 @@ function HistoryContent({ designer }: { designer: Designer }) {
                 "상태",
                 ...reservationFeeMetrics.map(({ label }) => `수수료 ${label}`),
                 "처리 일시",
-                "거절 사유",
               ].map((title) => (
-                <th key={title}>{title}</th>
+                <th
+                  key={title}
+                  className={
+                    title === "상태" ? "w-[201px] pl-5! text-left!" : undefined
+                  }
+                >
+                  {title}
+                </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => {
-              const cause = causes.includes(row.id);
+              const cause = causes.some((item) => item.id === row.id);
+              const reason =
+                row.status === "REJECTED"
+                  ? row.rejectReason
+                  : row.status === "CANCELED" && row.cancelReason
+                    ? cancelReasons[row.cancelReason]
+                    : null;
               return (
                 <tr key={row.id} className={cause ? "bg-rose-50" : undefined}>
                   <td>
@@ -204,18 +317,20 @@ function HistoryContent({ designer }: { designer: Designer }) {
                     </div>
                   </td>
                   <td>{formatKstTime(row.reservationStartAt)}</td>
-                  <td className="font-semibold">{labels[row.status]}</td>
+                  <td className="pl-5! text-left!">
+                    <Status row={row} />
+                    {reason && (
+                      <div className="mt-1 max-w-44 whitespace-normal break-all text-xs">
+                        {reason}
+                      </div>
+                    )}
+                  </td>
                   {reservationFeeMetrics.map(({ amount }) => (
                     <td key={amount}>
                       {formatNumber(row.reservationFee?.[amount], "몽")}
                     </td>
                   ))}
                   <td>{formatKstTime(processedAt(row))}</td>
-                  <td>
-                    <div className="max-w-48 whitespace-normal break-all">
-                      {row.rejectReason ?? "—"}
-                    </div>
-                  </td>
                 </tr>
               );
             })}

@@ -19,7 +19,11 @@ import {
   TrendChart,
 } from "./dashboard-widgets";
 import { ReservationFeeStats } from "./reservation-fee-stats";
-import { ReservationHistory, formatKstTime } from "./reservation-history";
+import {
+  SuspensionTag,
+  ReservationHistory,
+  formatKstTime,
+} from "./reservation-history";
 import {
   ReservationMetrics,
   ServiceReviewStats,
@@ -116,6 +120,7 @@ function SaleOverview({ stats }: { stats: TimeSaleSummary["data"] }) {
                   <th>회원 ID</th>
                   <th>디자이너</th>
                   <th>매장</th>
+                  <th>정지 상태</th>
                   <th>정지 종료 일시 (KST)</th>
                   <th>예약 요청</th>
                 </tr>
@@ -126,6 +131,9 @@ function SaleOverview({ stats }: { stats: TimeSaleSummary["data"] }) {
                     <td>{user.userId}</td>
                     <td>{user.displayName ?? user.DisplayName ?? "—"}</td>
                     <td>{user.companyName ?? "—"}</td>
+                    <td>
+                      <SuspensionTag type={user.suspensionType} />
+                    </td>
                     <td>
                       {formatKstTime(
                         user.designerInfoTimeSaleExposureSuspensionExpiresAt,

@@ -581,6 +581,13 @@ describe("dashboard page and query wiring", () => {
           exposureSuspendedDesignerCount: names.length,
           exposureSuspendedDesignerList: names.map((name, index) => ({
             userId: index + 1,
+            suspensionType: (
+              [
+                "CUMULATIVE_FAILURE",
+                "CONSECUTIVE_TIMEOUT",
+                "CONSECUTIVE_FAILURE",
+              ] as const
+            )[index],
             ...name,
             companyName: "매장",
           })),
@@ -589,8 +596,14 @@ describe("dashboard page and query wiring", () => {
     });
     const html = render(<ReviewSaleDashboard range={range} />);
     ["기존", "신규", "우선", "대체", "—"].forEach((name, index) => {
-      expect(html).toContain(
-        `<tr><td>${index + 1}</td><td>${name}</td><td>매장</td><td>—</td><td>`,
+      const row = html.split(`<tr><td>${index + 1}</td>`)[1].split("</tr>")[0];
+      expect(row).toContain(`<td>${name}</td><td>매장</td>`);
+      expect(row).toContain(
+        index === 1
+          ? "18시간 만료 연속 정지"
+          : index < 3
+            ? "거절 누적 정지"
+            : "<td>—</td><td>—</td>",
       );
     });
   });

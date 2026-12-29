@@ -1,3 +1,4 @@
+import type { SuspensionType } from "@/apis/timeSaleMenus/reservation-requests";
 import type { ReservationFee } from "@/models/timeSaleMenus";
 export type DashboardRole = "model" | "designer" | "unknown";
 export type DashboardRoleFilter = "all" | "model" | "designer";
@@ -192,6 +193,7 @@ export type TimeSaleSummary = {
       activeMenuCount: number;
       exposureSuspendedDesignerCount: number;
       exposureSuspendedDesignerList: {
+        suspensionType?: SuspensionType | null;
         designerInfoTimeSaleExposureSuspensionExpiresAt?: string | null;
         timeSaleMenuReservationRequestIdList?: number[] | null;
         userId: number;

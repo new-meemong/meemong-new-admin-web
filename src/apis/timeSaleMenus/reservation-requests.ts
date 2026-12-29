@@ -15,12 +15,39 @@ export type ReservationFilters = {
   createdAtEndKST?: string;
 };
 
-export type ReservationRequest = {
-  reservationFee?: ReservationFee;
+export type SuspensionType =
+  | "CUMULATIVE_FAILURE"
+  | "CONSECUTIVE_TIMEOUT"
+  | "CONSECUTIVE_FAILURE";
+
+export type SuspensionCause = {
   id: number;
+  status: ReservationStatus;
+  canceledByUserRole?: "DESIGNER" | "CUSTOMER" | null;
+  expireReason?: "TIMEOUT" | "RESERVATION_TIME" | null;
+};
+
+export function getReservationSuspension(
+  designerUserId: number,
+  signal?: AbortSignal,
+) {
+  return fetcher<{
+    data: {
+      suspensionType: SuspensionType | null;
+      suspensionExpiresAt: string | null;
+      suspensionCauseList: SuspensionCause[];
+    };
+  }>("/api/v1/admins/time-sale-menu-reservation-requests/suspension", {
+    query: { designerUserId },
+    signal,
+  });
+}
+
+export type ReservationRequest = SuspensionCause & {
+  cancelReason?: "NO_SHOW" | "LATE" | "OTHER" | "CHAT_CLOSED" | null;
+  reservationFee?: ReservationFee;
   customerUserDisplayName: string | null;
   timeSaleMenuName: string | null;
-  status: ReservationStatus;
   createdAt: string;
   reservationStartAt: string | null;
   acceptedAt: string | null;
