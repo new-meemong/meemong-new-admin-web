@@ -125,3 +125,84 @@ it("기간과 일별 반환을 인증 조회하고 실패한 커서 재시도 �
     vi.unstubAllEnvs();
   }
 });
+
+const findRefundChat = vi.hoisted(() => vi.fn());
+vi.mock("@/apis/firestore/refundChat", () => ({ findRefundChat }));
+
+it("디자이너가 직접 취소한 경우에도 예약 고객과의 방을 열고 삭제된 예약은 조회하지 않는다", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const client = new QueryClient();
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.meemong.com");
+  document.cookie = "accessToken=JWT-test";
+  const fee = {
+    chargedMongAmount: 70,
+    refundedMongAmount: 70,
+    netUsedMongAmount: 0,
+  };
+  const row = {
+    id: 10,
+    timeSaleMenuId: 21,
+    customerUserId: 13,
+    designerUserId: 9,
+    canceledByUserId: 9,
+    refundedUserId: 9,
+    reservationFee: fee,
+  };
+  findRefundChat
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce("v2_reviewSpecial_REVIEW_SPECIAL_21_9_13_2");
+  vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
+    if (
+      input !==
+        "https://api.meemong.com/api/v1/admins/time-sale-menu-reservation-requests?refundedAtStartKST=2026-12-01&refundedAtEndKST=2026-12-30" ||
+      (init.method ?? "GET") !== "GET" ||
+      new Headers(init.headers).get("Authorization") !== "JWT-test"
+    )
+      throw Error("unexpected request");
+    return Response.json({
+      dataList: [
+        row,
+        { ...row, id: null, customerUserId: null, timeSaleMenuId: null },
+      ],
+      nextCursor: null,
+    });
+  });
+  try {
+    root.render(
+      <QueryClientProvider client={client}>
+        <ReservationFeeStats
+          range={{ startDateKST: "2026-12-01", endDateKST: "2026-12-30" }}
+          total={fee}
+        />
+      </QueryClientProvider>,
+    );
+    await vi.waitFor(() => expect(host.querySelector("button")).toBeTruthy());
+    host.querySelector("button")!.click();
+    await vi.waitFor(() =>
+      expect(document.querySelector("tbody button")?.textContent).toBe(
+        "다시 조회",
+      ),
+    );
+    expect(
+      document.querySelectorAll('tbody a[href="/user?userId=9"]'),
+    ).toHaveLength(4);
+    document.querySelector<HTMLButtonElement>("tbody button")!.click();
+    await vi.waitFor(() =>
+      expect(
+        document.querySelectorAll(
+          'tbody a[target="_blank"][href="https://meemong-chat-admin.vercel.app/latest-review-special-chat-list/v2_reviewSpecial_REVIEW_SPECIAL_21_9_13_2"]',
+        ),
+      ).toHaveLength(1),
+    );
+    expect(findRefundChat).toHaveBeenCalledTimes(2);
+    expect(findRefundChat).toHaveBeenCalledWith(10, 21, 9, 13);
+  } finally {
+    root.unmount();
+    host.remove();
+    client.clear();
+    document.cookie = "accessToken=; Max-Age=0";
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});

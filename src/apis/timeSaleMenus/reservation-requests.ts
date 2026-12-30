@@ -94,6 +94,9 @@ export type RefundFilters =
 // 원장에는 연결된 예약이 삭제된 거래도 남는다.
 export type FeeRefund = {
   id: number | null;
+  timeSaleMenuId: number | null;
+  designerUserId: number;
+  customerUserId: number | null;
   timeSaleMenuName: string | null;
   refundedAt?: string;
   canceledAt: string | null;

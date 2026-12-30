@@ -1,7 +1,13 @@
 "use client";
 
-import type { RefundFilters } from "@/apis/timeSaleMenus/reservation-requests";
-import { useFeeRefunds } from "@/queries/timeSaleMenus/reservation-requests";
+import type {
+  FeeRefund,
+  RefundFilters,
+} from "@/apis/timeSaleMenus/reservation-requests";
+import {
+  useFeeRefunds,
+  useRefundChat,
+} from "@/queries/timeSaleMenus/reservation-requests";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,6 +29,33 @@ function member(id: number | null, name: string | null) {
       rel="noopener noreferrer"
     >
       {name} #{id}
+    </a>
+  );
+}
+
+function RefundChat({ row }: { row: FeeRefund }) {
+  const chat = useRefundChat(row);
+  if (chat.isLoading) return <>조회 중…</>;
+  if (chat.isError)
+    return (
+      <button
+        type="button"
+        className="cursor-pointer text-blue-600 hover:underline"
+        disabled={chat.isFetching}
+        onClick={() => chat.refetch()}
+      >
+        다시 조회
+      </button>
+    );
+  if (!chat.data) return <>—</>;
+  return (
+    <a
+      className="text-blue-600 hover:underline"
+      href={`https://meemong-chat-admin.vercel.app/latest-review-special-chat-list/${encodeURIComponent(chat.data)}`}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      채팅방 보기
     </a>
   );
 }
@@ -52,6 +85,7 @@ function RefundList({ filters }: { filters: RefundFilters }) {
                 <th>메뉴</th>
                 <th>반환받은 회원</th>
                 <th>취소한 회원</th>
+                <th>채팅방</th>
                 <th className="text-right">반환량</th>
               </tr>
             </thead>
@@ -72,6 +106,9 @@ function RefundList({ filters }: { filters: RefundFilters }) {
                       row.canceledByUserId,
                       row.canceledByUserDisplayName,
                     )}
+                  </td>
+                  <td>
+                    <RefundChat row={row} />
                   </td>
                   <td className="text-right">
                     {row.reservationFee.refundedMongAmount.toLocaleString(
