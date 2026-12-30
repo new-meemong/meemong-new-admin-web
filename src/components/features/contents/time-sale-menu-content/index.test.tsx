@@ -180,9 +180,22 @@ it("예약 수락일과 등록일을 독립적으로 적용·해제하고 예약
   );
   vi.stubEnv("NEXT_PUBLIC_API_URL", "https://example.test");
   const requests: Record<string, string>[] = [];
+  document.cookie = "accessToken=JWT-test";
+  const refunds: string[] = [];
   const countRequests: Record<string, string>[] = [];
-  vi.stubGlobal("fetch", async (url: string) => {
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const { pathname, searchParams } = new URL(url);
+    if (pathname === "/api/v1/admins/time-sale-menu-reservation-requests") {
+      if (
+        new Headers(init.headers).get("Authorization") !== "JWT-test" ||
+        (init.method ?? "GET") !== "GET" ||
+        searchParams.toString() !==
+          "designerUserId=19&timeSaleMenuId=71&isFeeRefunded=true&acceptedAtStartKST=2026-12-03&acceptedAtEndKST=2026-12-03"
+      )
+        throw Error("unexpected query");
+      refunds.push(url);
+      return Response.json({ dataList: [], nextCursor: null });
+    }
     if (
       pathname === "/api/v1/admins/time-sale-menus/price-verification-summary"
     ) {
@@ -191,11 +204,37 @@ it("예약 수락일과 등록일을 독립적으로 적용·해제하고 예약
     expect(pathname).toBe("/api/v1/admins/time-sale-menus");
     if (searchParams.get("priceVerificationStatus") === "VERIFIED") {
       countRequests.push(Object.fromEntries(searchParams));
-      return Response.json({ dataList: [{ id: 1 }], totalCount: 1234, page: 1, size: 1 });
+      return Response.json({
+        dataList: [{ id: 1 }],
+        totalCount: 1234,
+        page: 1,
+        size: 1,
+      });
     }
     requests.push(Object.fromEntries(searchParams));
     return Response.json({
-      data: { dataList: [], totalCount: 0, page: 1, size: 15 },
+      data: {
+        dataList: [
+          {
+            id: 71,
+            designerUserId: 19,
+            name: "메뉴",
+            createdAt: "2026-12-01",
+            updatedAt: "2026-12-01",
+            reservationFee: {
+              chargedMongAmount: 35,
+              chargedCount: 1,
+              refundedMongAmount: 35,
+              refundedCount: 1,
+              netUsedMongAmount: 0,
+              netUsedCount: 0,
+            },
+          },
+        ],
+        totalCount: 1,
+        page: 1,
+        size: 15,
+      },
     });
   });
 
@@ -245,6 +284,25 @@ it("예약 수락일과 등록일을 독립적으로 적용·해제하고 예약
     await submit();
     await changeDate("등록일 시작 (KST)", "2026-10-01");
     await submit();
+    await changeDate("예약 수락일 종료 (KST)", "2026-12-05");
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector('[aria-label^="메뉴 #71 수수료"]'),
+      ).toBeTruthy(),
+    );
+    await act(async () =>
+      host
+        .querySelector<HTMLButtonElement>('[aria-label^="메뉴 #71 수수료"]')!
+        .click(),
+    );
+    expect(refunds).toHaveLength(1);
+    expect(location.search).not.toContain("postId");
+    await act(async () =>
+      Array.from(document.querySelectorAll("button"))
+        .find((button) => button.textContent === "Close")!
+        .click(),
+    );
+    await changeDate("예약 수락일 종료 (KST)", "2026-12-03");
     await changeDate("등록일 시작 (KST)", "");
     await changeDate("예약 수락일 시작 (KST)", "");
     await submit();
@@ -258,8 +316,13 @@ it("예약 수락일과 등록일을 독립적으로 적용·해제하고 예약
       { ...base, ...end },
       base,
     ]);
-    expect(countRequests).toEqual([{ priceVerificationStatus: "VERIFIED", page: "1", size: "1" }]);
-    expect(host.querySelector('select[name="verification"]')?.closest("form")?.textContent).toContain("인증완료전체: 1,234개");
+    expect(countRequests).toEqual([
+      { priceVerificationStatus: "VERIFIED", page: "1", size: "1" },
+    ]);
+    expect(
+      host.querySelector('select[name="verification"]')?.closest("form")
+        ?.textContent,
+    ).toContain("인증완료전체: 1,234개");
     const searchType = host.querySelector<HTMLSelectElement>(
       'select[name="searchType"]',
     )!;
@@ -290,6 +353,7 @@ it("예약 수락일과 등록일을 독립적으로 적용·해제하고 예약
     });
   } finally {
     await act(async () => root.unmount());
+    document.cookie = "accessToken=; Max-Age=0";
     client.clear();
     host.remove();
     vi.unstubAllGlobals();

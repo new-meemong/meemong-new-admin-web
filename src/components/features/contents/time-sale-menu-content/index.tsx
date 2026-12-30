@@ -1,4 +1,5 @@
 "use client";
+import { FeeRefunds } from "@/components/features/dashboard/fee-refunds";
 import { detailId, useDetailParams, selectPost } from "@/lib/detail-url";
 
 import useContentSearchInput, {
@@ -114,7 +115,10 @@ const SEARCH_TYPE_OPTIONS: {
   { value: "NAVER_RESERVATION_NOTICE", label: "예약안내" },
 ];
 
-const COLUMNS: ColumnDef<ITimeSaleMenu>[] = [
+const menuColumns = (
+  acceptedAtStartKST: string,
+  acceptedAtEndKST: string,
+): ColumnDef<ITimeSaleMenu>[] => [
   {
     accessorKey: "id",
     header: "메뉴 넘버",
@@ -208,7 +212,28 @@ const COLUMNS: ColumnDef<ITimeSaleMenu>[] = [
       header: `수수료 ${metric.label}`,
       size: 156,
       enableSorting: false,
-      cell: ({ row }) => formatMenuFee(row.original.reservationFee, metric),
+      cell: ({ row }) => {
+        const { reservationFee, designerUserId, id } = row.original;
+        const value = formatMenuFee(reservationFee, metric);
+        if (
+          metric.amount !== "refundedMongAmount" ||
+          !reservationFee?.refundedMongAmount ||
+          !designerUserId
+        )
+          return value;
+        return (
+          <FeeRefunds
+            filters={{
+              designerUserId,
+              timeSaleMenuId: id,
+              acceptedAtStartKST: acceptedAtStartKST || undefined,
+              acceptedAtEndKST: acceptedAtEndKST || undefined,
+            }}
+          >
+            {value}
+          </FeeRefunds>
+        );
+      },
     }),
   ),
   {
@@ -272,6 +297,14 @@ export default function TimeSaleMenuContent({
   );
   const [submittedFilters, setSubmittedFilters] =
     useState<TimeSaleMenuFilterParams>(DEFAULT_FILTER_PARAMS);
+  const {
+    reservationRequestAcceptedAtStartKST: acceptedStart,
+    reservationRequestAcceptedAtEndKST: acceptedEnd,
+  } = submittedFilters;
+  const columns = React.useMemo(
+    () => menuColumns(acceptedStart, acceptedEnd),
+    [acceptedStart, acceptedEnd],
+  );
   const [page, setPage] = useState(DEFAULT_PAGINATION.page);
   const [size, setSize] = useState(DEFAULT_PAGINATION.size);
 
@@ -322,10 +355,8 @@ export default function TimeSaleMenuContent({
     orderBy: submittedFilters.orderBy,
     createdAtStartKST: submittedFilters.createdAtStartKST,
     createdAtEndKST: submittedFilters.createdAtEndKST,
-    reservationRequestAcceptedAtStartKST:
-      submittedFilters.reservationRequestAcceptedAtStartKST,
-    reservationRequestAcceptedAtEndKST:
-      submittedFilters.reservationRequestAcceptedAtEndKST,
+    reservationRequestAcceptedAtStartKST: acceptedStart,
+    reservationRequestAcceptedAtEndKST: acceptedEnd,
     treatmentTypes: submittedFilters.treatmentTypes,
     page,
     size,
@@ -497,12 +528,16 @@ export default function TimeSaleMenuContent({
               onChange={({ value }) =>
                 setFilters((current) => ({
                   ...current,
-                  verification: value as TimeSaleMenuFilterParams["verification"],
+                  verification:
+                    value as TimeSaleMenuFilterParams["verification"],
                 }))
               }
             />
             <span className="whitespace-nowrap pb-2 text-sm font-medium">
-              인증완료전체: {verifiedMenus.data ? `${verifiedMenus.data.totalCount.toLocaleString("ko-KR")}개` : "–"}
+              인증완료전체:{" "}
+              {verifiedMenus.data
+                ? `${verifiedMenus.data.totalCount.toLocaleString("ko-KR")}개`
+                : "–"}
             </span>
           </div>
         </div>
@@ -589,7 +624,7 @@ export default function TimeSaleMenuContent({
           <div className="min-w-[1845px] [&_.grid>div:nth-child(5)]:px-1 [&_.grid>div:nth-child(n+7)]:px-1">
             <CommonTable<ITimeSaleMenu>
               data={getTimeSaleMenusQuery.data?.content ?? []}
-              columns={COLUMNS}
+              columns={columns}
               emptyMessage="조건에 맞는 리뷰특가가 없습니다."
               onClickRow={handleClickRow}
             />

@@ -81,3 +81,53 @@ export function getReservationRequests(
     },
   );
 }
+
+export type RefundFilters =
+  | { refundedAtStartKST: string; refundedAtEndKST: string }
+  | {
+      designerUserId: number;
+      timeSaleMenuId: number;
+      acceptedAtStartKST?: string;
+      acceptedAtEndKST?: string;
+    };
+
+// 원장에는 연결된 예약이 삭제된 거래도 남는다.
+export type FeeRefund = {
+  id: number | null;
+  timeSaleMenuName: string | null;
+  refundedAt?: string;
+  canceledAt: string | null;
+  refundedUserId: number | null;
+  refundedUserDisplayName: string | null;
+  canceledByUserId: number | null;
+  canceledByUserDisplayName: string | null;
+  reservationFee: ReservationFee;
+};
+
+export function getFeeRefunds(
+  filters: RefundFilters,
+  cursor?: number,
+  signal?: AbortSignal,
+) {
+  return fetcher<{ dataList: FeeRefund[]; nextCursor: number | null }>(
+    "/api/v1/admins/time-sale-menu-reservation-requests",
+    {
+      query:
+        "timeSaleMenuId" in filters
+          ? {
+              designerUserId: filters.designerUserId,
+              timeSaleMenuId: filters.timeSaleMenuId,
+              isFeeRefunded: true,
+              acceptedAtStartKST: filters.acceptedAtStartKST,
+              acceptedAtEndKST: filters.acceptedAtEndKST,
+              cursor,
+            }
+          : {
+              refundedAtStartKST: filters.refundedAtStartKST,
+              refundedAtEndKST: filters.refundedAtEndKST,
+              cursor,
+            },
+      signal,
+    },
+  );
+}

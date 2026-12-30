@@ -280,6 +280,7 @@ export default function ReviewSaleDashboard({
         {stats && <SaleOverview stats={stats} />}
       </QueryState>
       <ReservationFeeStats
+        range={range}
         total={stats?.reservationFee}
         days={query.isSuccess ? [...days].reverse() : undefined}
       />

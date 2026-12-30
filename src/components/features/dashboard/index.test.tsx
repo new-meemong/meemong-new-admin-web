@@ -725,7 +725,13 @@ describe("dashboard page and query wiring", () => {
     expect(html).toContain("기간 무료 수락 횟수</div><strong>1,234회");
     expect(html).toContain("<th>무료 수락 횟수</th>");
     expect(html).toContain("기간 순소비량</div><strong>0몽");
-    expect(html).toContain(
+    // 클릭 가능한 해당 날짜의 반환량만 치환해 0몽과 다른 열은 일반 텍스트로 검증한다.
+    const refundButton =
+      /<span><button [^>]*aria-label="2026-09-10 수수료 반환량 110몽 내역 보기"[^>]*>110몽<\/button><\/span>/;
+    const daily = html.split("일별 예약 수수료")[1];
+    expect(daily).toMatch(refundButton);
+    const rows = daily.replace(refundButton, "110몽");
+    expect(rows).toContain(
       "<tr><td>2026-09-10</td><td>0몽</td><td>110몽</td><td>-110몽</td><td>3회</td></tr>" +
         "<tr><td>2026-09-09</td><td>187몽</td><td>0몽</td><td>187몽</td><td>0회</td></tr>",
     );

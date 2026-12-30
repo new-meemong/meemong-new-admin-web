@@ -54,7 +54,7 @@ export function Metric({
   split,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   detail?: string | string[];
   color?: string;
   markerSrc?: string;
