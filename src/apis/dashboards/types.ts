@@ -155,7 +155,7 @@ export type ReservationSummary = {
 };
 
 type TimeSaleStatistics = ReservationStatistics & {
-  reservationFee?: ReservationFee;
+  reservationFee?: ReservationFee & { freeUseCount?: number };
   menuViewCount: number;
   reservationLinkClickCount: number;
   reservationRequestCounts: {

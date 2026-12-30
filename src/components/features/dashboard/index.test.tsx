@@ -684,7 +684,7 @@ describe("dashboard page and query wiring", () => {
       undefined,
     );
   });
-  it("일별 수수료는 최신순으로 음수도 표시하고 기간 합계는 summary를 사용한다", () => {
+  it("일별 수수료와 무료 수락 횟수는 최신순으로 표시하고 기간 합계는 summary를 사용한다", () => {
     client.setQueryData(dashboardQueryOptions.timeSales(range).queryKey, {
       ...sales,
       dataList: [
@@ -692,6 +692,7 @@ describe("dashboard page and query wiring", () => {
           ...sales.dataList[0],
           dateKST: "2026-09-09",
           reservationFee: {
+            freeUseCount: 0,
             chargedMongAmount: 187,
             refundedMongAmount: 0,
             netUsedMongAmount: 187,
@@ -701,6 +702,7 @@ describe("dashboard page and query wiring", () => {
           ...sales.dataList[0],
           dateKST: "2026-09-10",
           reservationFee: {
+            freeUseCount: 3,
             chargedMongAmount: 0,
             refundedMongAmount: 110,
             netUsedMongAmount: -110,
@@ -712,6 +714,7 @@ describe("dashboard page and query wiring", () => {
       data: {
         ...sales.dataList[0],
         reservationFee: {
+          freeUseCount: 1234,
           chargedMongAmount: 110,
           refundedMongAmount: 110,
           netUsedMongAmount: 0,
@@ -719,10 +722,12 @@ describe("dashboard page and query wiring", () => {
       },
     });
     const html = render(<ReviewSaleDashboard range={range} />);
+    expect(html).toContain("기간 무료 수락 횟수</div><strong>1,234회");
+    expect(html).toContain("<th>무료 수락 횟수</th>");
     expect(html).toContain("기간 순소비량</div><strong>0몽");
     expect(html).toContain(
-      "<tr><td>2026-09-10</td><td>0몽</td><td>110몽</td><td>-110몽</td></tr>" +
-        "<tr><td>2026-09-09</td><td>187몽</td><td>0몽</td><td>187몽</td></tr>",
+      "<tr><td>2026-09-10</td><td>0몽</td><td>110몽</td><td>-110몽</td><td>3회</td></tr>" +
+        "<tr><td>2026-09-09</td><td>187몽</td><td>0몽</td><td>187몽</td><td>0회</td></tr>",
     );
   });
   it("renders both review-sale roles and customer free-text responses", () => {
@@ -730,6 +735,7 @@ describe("dashboard page and query wiring", () => {
     expect(html).toMatch(
       /성과 추이[\s\S]*<h2>놓친요청<\/h2>[\s\S]*일별 결제 건수[\s\S]*고객 미요청 사유/,
     );
+    expect(html).toContain("기간 무료 수락 횟수</div><strong>—");
     expect(html).toContain("128명");
     expect(html).toContain("542개");
     for (const value of [

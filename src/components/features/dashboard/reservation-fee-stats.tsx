@@ -1,4 +1,4 @@
-import type { ReservationFee } from "@/models/timeSaleMenus";
+import type { TimeSaleDay } from "@/apis/dashboards/types";
 import { reservationFeeMetrics } from "@/utils/timeSaleMenus";
 import { Metric, Panel } from "./dashboard-widgets";
 import { formatNumber } from "./statistics";
@@ -7,18 +7,18 @@ export function ReservationFeeStats({
   total,
   days,
 }: {
-  total?: ReservationFee;
-  days?: { dateKST: string; reservationFee?: ReservationFee }[];
+  total?: TimeSaleDay["reservationFee"];
+  days?: Pick<TimeSaleDay, "dateKST" | "reservationFee">[];
 }) {
   return (
     <>
       <div className="dashboard-section-title">
         <h2>리뷰특가 예약 수수료</h2>
         <span>
-          실제 차감·반환일 기준 (KST) · 무료 수락 및 놓친요청 채팅 결제 제외
+          무료 수락은 사용일, 몽은 실제 차감·반환일 기준 (KST) · 놓친요청 채팅 결제 제외
         </span>
       </div>
-      <div className="dashboard-metrics three">
+      <div className="dashboard-metrics four">
         {reservationFeeMetrics.map(({ label, amount }) => (
           <Metric
             key={amount}
@@ -26,6 +26,10 @@ export function ReservationFeeStats({
             value={formatNumber(total?.[amount], "몽")}
           />
         ))}
+        <Metric
+          label="기간 무료 수락 횟수"
+          value={formatNumber(total?.freeUseCount, "회")}
+        />
       </div>
       {days && (
         <Panel
@@ -40,6 +44,7 @@ export function ReservationFeeStats({
                   {reservationFeeMetrics.map(({ label }) => (
                     <th key={label}>{label}</th>
                   ))}
+                  <th>무료 수락 횟수</th>
                 </tr>
               </thead>
               <tbody>
@@ -51,6 +56,7 @@ export function ReservationFeeStats({
                         {formatNumber(reservationFee?.[amount], "몽")}
                       </td>
                     ))}
+                    <td>{formatNumber(reservationFee?.freeUseCount, "회")}</td>
                   </tr>
                 ))}
               </tbody>
