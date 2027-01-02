@@ -362,6 +362,13 @@ export default function TimeSaleMenuContent({
     size,
   });
 
+  const totalCount = getTimeSaleMenusQuery.data?.totalCount;
+  React.useEffect(() => {
+    if (totalCount == null || getTimeSaleMenusQuery.isFetching) return;
+    const lastPage = Math.max(1, Math.ceil(totalCount / size));
+    if (page > lastPage) setPage(lastPage);
+  }, [getTimeSaleMenusQuery.isFetching, page, size, totalCount]);
+
   const [filterError, setFilterError] = useState("");
   const handleSearch = useCallback(() => {
     for (const { label, start, end } of DATE_RANGES) {

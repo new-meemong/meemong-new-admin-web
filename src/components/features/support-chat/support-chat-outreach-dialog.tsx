@@ -1,13 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  collection,
-  doc,
-  getDoc,
-  serverTimestamp,
-  writeBatch,
-} from "firebase/firestore";
+import { sendSupportNotice } from "@/apis/firestore/supportNotice";
 import { ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { userAPI } from "@/apis/user";
@@ -18,7 +12,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  supportDb,
   type SupportAdminIdentity,
 } from "@/lib/firebase/support-chat";
 import type { IUser, IUserForm, UserListRoleType } from "@/models/users";
@@ -187,56 +180,15 @@ export default function SupportChatOutreachDialog({
     if (!canSend || !member || !assignee) return;
     setSending(true);
     setError(null);
-    const memberUserId = String(member.user.id);
-    const roomId = `member_${memberUserId}`;
-    const roomRef = doc(supportDb, "supportRooms", roomId);
-    const inboxRef = doc(supportDb, "supportInbox", roomId);
-    const messageRef = doc(collection(roomRef, "messages"));
     try {
-      const [room, inbox] = await Promise.all([
-        getDoc(roomRef),
-        getDoc(inboxRef),
-      ]);
-      const batch = writeBatch(supportDb);
-      if (!room.exists()) {
-        batch.set(roomRef, {
-          roomId,
-          kind: "member",
-          ownerUid: memberUserId,
-          memberUserId,
-          createdAt: serverTimestamp(),
-          // 문의 전이라 앱이 기록한 요약이 없으므로 검색 결과로 목록 표시용 요약을 채운다.
-          ...(member.role
-            ? {
-                profile: {
-                  displayName: (member.user.displayName ?? "").slice(0, 40),
-                  role: member.role,
-                },
-              }
-            : {}),
-        });
-      }
-      const assignment = {
-        assigneeName: assignee,
-        assignedAt: serverTimestamp(),
-        assignedBy: admin.adminId,
-      };
-      if (!inbox.exists()) {
-        batch.set(inboxRef, { roomId, ...assignment });
-      } else if (inbox.data().assigneeName !== assignee) {
-        batch.update(inboxRef, assignment);
-      }
-      batch.set(messageRef, {
-        messageId: messageRef.id,
-        sender: "operator",
-        type: "notice",
-        text: content.trim(),
-        operatorId: admin.adminId,
-        // 공용 어드민 계정이라 작성자 대신 지정한 담당자 이름으로 표시한다.
-        operatorName: assignee,
-        createdAt: serverTimestamp(),
+      const roomId = await sendSupportNotice({
+        userId: member.user.id,
+        displayName: member.user.displayName,
+        role: member.role,
+        adminId: admin.adminId,
+        assignee,
+        text: content,
       });
-      await batch.commit();
       onSent(roomId);
       onOpenChange(false);
       reset();

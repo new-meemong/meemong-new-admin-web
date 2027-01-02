@@ -15,6 +15,7 @@ import {
   usePutTimeSaleMenuMutation,
   timeSaleMenusQueryKeys,
 } from "@/queries/timeSaleMenus";
+import { MenuDeletionDialog } from "./menu-deletion-dialog";
 import { VerificationPanel } from "./verification-panel";
 import { verificationSummaryKey } from "@/queries/timeSaleMenus";
 import { ChevronRight } from "lucide-react";
@@ -85,6 +86,7 @@ interface TimeSaleMenuDetailModalProps {
   onClose: () => void;
   timeSaleMenu: ITimeSaleMenu;
   pendingQueue?: boolean;
+  onDeletionOpenChange?: (open: boolean) => void;
   onNext?: (current: ITimeSaleMenu, saved: boolean) => Promise<void>;
   onRefresh: () => void;
 }
@@ -95,6 +97,7 @@ export default function TimeSaleMenuDetailModal({
   timeSaleMenu,
   onRefresh,
   pendingQueue,
+  onDeletionOpenChange,
   onNext,
 }: TimeSaleMenuDetailModalProps) {
   const dialog = useDialog();
@@ -106,6 +109,10 @@ export default function TimeSaleMenuDetailModal({
   const deleteMutation = useDeleteTimeSaleMenuMutation();
   const detail = detailQuery.data;
   const currentTimeSaleMenu = detail ?? timeSaleMenu;
+  const [deletion, setDeletion] = React.useState<{
+    menu: ITimeSaleMenu;
+    text: string;
+  } | null>(null);
   const [tab, setTab] = React.useState<"edit" | "verify" | null>(null);
   const activeTab =
     tab ??
@@ -193,8 +200,9 @@ export default function TimeSaleMenuDetailModal({
     timeSaleMenu.id,
   ]);
 
-  return (
+  const detailModal = (
     <Modal
+      suspended={!!deletion}
       isOpen={isOpen}
       size="lg"
       className={
@@ -233,6 +241,10 @@ export default function TimeSaleMenuDetailModal({
             <VerificationPanel
               key={`${detail.id}-${detail.priceVerification?.submissionVersion}-${detail.priceVerification?.status}`}
               menu={detail}
+              onDeleteRequest={(text) => {
+                setDeletion({ menu: detail, text });
+                onDeletionOpenChange?.(true);
+              }}
               onReload={() => detailQuery.refetch()}
               onNext={() => onNext?.(detail, false) ?? Promise.resolve()}
               onSaved={async () => {
@@ -353,6 +365,34 @@ export default function TimeSaleMenuDetailModal({
         )}
       </ModalBody>
     </Modal>
+  );
+
+  return (
+    <>
+      {detailModal}
+      {deletion && (
+        <MenuDeletionDialog
+          {...deletion}
+          onCancel={() => {
+            setDeletion(null);
+            onDeletionOpenChange?.(false);
+          }}
+          onDeleted={() => {
+            onClose();
+            queryClient.removeQueries({
+              queryKey: timeSaleMenusQueryKeys.detail(deletion.menu.id),
+              exact: true,
+            });
+            void queryClient.invalidateQueries({
+              queryKey: verificationSummaryKey,
+            });
+            void queryClient.invalidateQueries({
+              queryKey: timeSaleMenusQueryKeys.lists,
+            });
+          }}
+        />
+      )}
+    </>
   );
 }
 

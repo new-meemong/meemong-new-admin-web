@@ -20,8 +20,16 @@ vi.mock(
 vi.mock(
   "@/components/features/contents/contents-detail-modal/time-sale-menu-detail-modal",
   () => ({
-    default: ({ timeSaleMenu }: { timeSaleMenu: { name: string } }) => (
-      <p>{timeSaleMenu.name}</p>
+    default: ({
+      timeSaleMenu,
+      onDeletionOpenChange,
+    }: {
+      timeSaleMenu: { name: string };
+      onDeletionOpenChange: (open: boolean) => void;
+    }) => (
+      <button onClick={() => onDeletionOpenChange(true)}>
+        {timeSaleMenu.name}
+      </button>
     ),
   }),
 );
@@ -198,6 +206,23 @@ it.each([404, 403])(
     ).toBe(true);
     expect(document.body.textContent).toContain(
       code === 404 ? "공고를 찾을 수 없습니다." : "조회 권한이 없습니다.",
+    );
+  },
+);
+
+it.each([404, 403])(
+  "삭제 확인 중 재조회 %s는 권한 거절일 때만 확인창을 내린다",
+  async (code) => {
+    await render("time-sale");
+    await act(async () => host.querySelector("button")!.click());
+    status = code;
+    await act(async () => {
+      await client.refetchQueries();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(requests).toHaveLength(2);
+    expect(document.body.textContent).toContain(
+      code === 404 ? "리뷰특가 상세 본문" : "조회 권한이 없습니다.",
     );
   },
 );

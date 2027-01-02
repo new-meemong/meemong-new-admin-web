@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { ContentDetailTarget } from "@/models/content-detail";
 import { Modal } from "@/components/shared/modal";
 import { ModalHeader } from "@/components/shared/modal/modal-header";
@@ -41,6 +42,7 @@ export default function ContentLinkedDetail({
   if (target.kind === "time-sale")
     return (
       <LinkedTimeSaleDetail
+        key={target.id}
         id={target.id}
         onClose={onClose}
         onRefresh={onRefresh}
@@ -75,13 +77,18 @@ function LinkedTimeSaleDetail({
   onClose: () => void;
   onRefresh: () => void;
 }) {
+  const [deleting, setDeleting] = useState(false);
   const query = useGetTimeSaleMenuByIdQuery(id);
-  if (query.data && !query.isError)
+  // 삭제 직후 자동 재조회가 404여도 사유 전송 복구 화면은 유지한다.
+  const forbidden =
+    query.error instanceof ApiError && [401, 403].includes(query.error.status);
+  if (query.data && (!query.isError || (deleting && !forbidden)))
     return (
       <TimeSaleMenuDetailModal
         isOpen
         onClose={onClose}
         timeSaleMenu={query.data}
+        onDeletionOpenChange={setDeleting}
         onRefresh={onRefresh}
       />
     );

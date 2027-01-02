@@ -40,10 +40,12 @@ export function VerificationPanel({
   onSaved,
   onNext,
   onReload,
+  onDeleteRequest,
 }: {
   menu: ITimeSaleMenu;
   onSaved: () => Promise<void>;
   onNext: () => Promise<void>;
+  onDeleteRequest?: (text: string) => void;
   onReload: () => Promise<unknown>;
 }) {
   const v = menu.priceVerification;
@@ -92,6 +94,12 @@ export function VerificationPanel({
       );
   }
   const saveDisabled = saveHints.length > 0;
+  const deletionReasons = codes.map((code) =>
+    code === "CUSTOM"
+      ? [trimmedTitle, description.trim()].filter(Boolean).join("\n")
+      : reasons.find(([key]) => key === code)?.[1],
+  );
+  const notice = `다음 리뷰특가 메뉴가 삭제되었습니다.\n‘${menu.name}’\n\n삭제 사유\n${deletionReasons.map((reason) => "• " + reason).join("\n")}`;
   const labels = {
     VERIFIED: "인증",
     REJECTED: "인증 안 됨",
@@ -366,6 +374,16 @@ export function VerificationPanel({
               }}
             >
               건너뛰기
+            </Button>
+          )}
+          {decision === "REJECTED" && onDeleteRequest && (
+            <Button
+              variant="destructive"
+              className="h-[49px] w-[200px]"
+              disabled={saveDisabled}
+              onClick={() => onDeleteRequest(notice)}
+            >
+              사유 전송 및 메뉴 삭제
             </Button>
           )}
           <Button

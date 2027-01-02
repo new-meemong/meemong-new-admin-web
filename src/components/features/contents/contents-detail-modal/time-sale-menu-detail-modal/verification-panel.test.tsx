@@ -22,6 +22,7 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
       reasonCodeList: [],
     },
   } as unknown as ITimeSaleMenu;
+  const onDeleteRequest = vi.fn();
   const longTitle = "펌 염색 헤어컨설팅등 각각 상품 메뉴를 만들어 등록해주세요";
   const expectedBodies = [
     {
@@ -67,6 +68,7 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
         <QueryClientProvider client={client}>
           <VerificationPanel
             menu={menu}
+            onDeleteRequest={onDeleteRequest}
             onReload={onReload}
             onSaved={onSaved}
             onNext={async () => {}}
@@ -98,6 +100,10 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
       "네이버보다 저렴하지 않음",
       "직접 입력",
     ]);
+    const remove = [...host.querySelectorAll("button")].find(
+      (button) => button.textContent === "사유 전송 및 메뉴 삭제",
+    )!;
+    expect(remove.disabled).toBe(true);
     const custom = reasons[6];
     await act(async () => custom.click());
     const title = host.querySelector<HTMLInputElement>(
@@ -130,6 +136,11 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
     expect(save.disabled).toBe(false);
     expect(hint()).toBe("");
     await act(async () => reasons[5].click());
+    await act(async () => remove.click());
+    expect(onDeleteRequest).toHaveBeenCalledWith(
+      `다음 리뷰특가 메뉴가 삭제되었습니다.\n‘테스트 메뉴’\n\n삭제 사유\n• ${longTitle}\n${"한".repeat(200)}\n• 네이버보다 저렴하지 않음`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
     await act(async () => save.click());
     expect(JSON.parse(String(fetch.mock.calls[0][1].body))).toStrictEqual({
       status: "REJECTED",
