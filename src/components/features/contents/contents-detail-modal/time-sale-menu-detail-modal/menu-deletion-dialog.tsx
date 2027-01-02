@@ -2,6 +2,12 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import { AssigneePicker } from "@/components/features/support-chat/support-chat-assignee-picker";
 import type { SupportChatAssignee } from "@/components/features/support-chat/support-chat-model";
+import {
+  deletionReasons,
+  supportsDeletion,
+  type DeletionNotice,
+} from "./deletion-notice";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -88,12 +94,12 @@ function RetryNotice({
 
 export function MenuDeletionDialog({
   menu,
-  text,
+  initialNotice,
   onCancel,
   onDeleted,
 }: {
   menu: ITimeSaleMenu;
-  text: string;
+  initialNotice: DeletionNotice;
   onCancel: () => void;
   onDeleted: () => void;
 }) {
@@ -102,14 +108,26 @@ export function MenuDeletionDialog({
   const [error, setError] = useState("");
   const [recovery, setRecovery] = useState<"check" | "missing" | null>(null);
   const deletion = useDeleteTimeSaleMenuMutation();
+  const [codes, setCodes] = useState(initialNotice.codes);
+  const [custom, setCustom] = useState(initialNotice.custom);
+  const selected = codes.map((code) =>
+    code === "CUSTOM"
+      ? custom.trim()
+      : deletionReasons.find(([key]) => key === code)?.[1],
+  );
+  const valid = selected.length > 0 && selected.every(Boolean);
+  const text = `다음 리뷰특가 메뉴가 삭제되었습니다.\n‘${menu.name}’\n\n삭제 사유\n${selected.map((reason) => "• " + reason).join("\n")}`;
+
   const blocked =
     resolveFirestoreDatabaseId() !== "meemong-chat"
       ? "운영 어드민에서만 운영팀 메시지를 보낼 수 있습니다."
-      : !canNotify(menu)
-        ? "디자이너 계정을 확인할 수 없습니다."
-        : text.length > 1000
-          ? "메시지가 1,000자를 초과합니다. 직접 입력 사유를 줄여 주세요."
-          : "";
+      : !supportsDeletion(menu.priceVerification?.status)
+        ? "현재 판정 상태에서는 삭제할 수 없습니다."
+        : !canNotify(menu)
+          ? "디자이너 계정을 확인할 수 없습니다."
+          : text.length > 1000
+            ? "메시지가 1,000자를 초과합니다. 사유를 줄여 주세요."
+            : "";
 
   async function checkDeletion() {
     setBusy(true);
@@ -140,7 +158,7 @@ export function MenuDeletionDialog({
   }
 
   async function confirm() {
-    if (!assignee || blocked || busy) return;
+    if (!valid || !assignee || blocked || busy) return;
     if (recovery === "check") return checkDeletion();
     if (recovery === "missing") return finish(assignee);
     setBusy(true);
@@ -156,7 +174,8 @@ export function MenuDeletionDialog({
         !canNotify(latest) ||
         latest.id !== menu.id ||
         latest.designerUserId !== menu.designerUserId ||
-        latest.priceVerification?.status !== "PENDING" ||
+        !latest.priceVerification ||
+        latest.priceVerification.status !== menu.priceVerification?.status ||
         latest.priceVerification.submissionVersion !==
           menu.priceVerification?.submissionVersion ||
         latest.name !== menu.name ||
@@ -224,9 +243,40 @@ export function MenuDeletionDialog({
           삭제한 메뉴는 복구할 수 없습니다. 삭제 후 {menu.userInfo?.displayName}{" "}
           (D-{menu.designerUserId})님에게 다음 메시지를 보냅니다.
         </DialogDescription>
-        <p className="whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-4 text-sm">
-          {text}
-        </p>
+        <fieldset disabled={busy || !!recovery} className="space-y-2 text-sm">
+          <legend className="mb-2 font-semibold">
+            보낼 삭제 사유 · 1개 이상
+          </legend>
+          {deletionReasons.map(([code, label]) => (
+            <label key={code} className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={codes.includes(code)}
+                onChange={(e) =>
+                  setCodes(
+                    e.target.checked
+                      ? [...codes, code]
+                      : codes.filter((value) => value !== code),
+                  )
+                }
+              />
+              {label}
+            </label>
+          ))}
+          {codes.includes("CUSTOM") && (
+            <Textarea
+              aria-label="직접 입력 사유"
+              value={custom}
+              onChange={(e) => setCustom(e.target.value)}
+              required
+            />
+          )}
+        </fieldset>
+        {valid && (
+          <p className="max-h-44 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-4 text-sm">
+            {text}
+          </p>
+        )}
         <fieldset
           disabled={busy || !!blocked}
           className="flex items-center gap-3"
@@ -254,7 +304,7 @@ export function MenuDeletionDialog({
           </Button>
           <Button
             variant="destructive"
-            disabled={busy || !!blocked || !assignee}
+            disabled={busy || !valid || !!blocked || !assignee}
             onClick={confirm}
           >
             {busy

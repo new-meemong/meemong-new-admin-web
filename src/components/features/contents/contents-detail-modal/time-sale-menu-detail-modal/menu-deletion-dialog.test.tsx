@@ -16,9 +16,15 @@ vi.mock("@/apis/firestore/supportNotice", () => ({
   sendSupportNotice: mocks.send,
 }));
 
-it.each(["204", "응답 유실"])(
-  "삭제 %s · 권한과 접수를 확인하며 안내 재전송 시 삭제하지 않는다",
-  async (response) => {
+it.each([
+  ["PENDING", "204"],
+  ["PENDING", "응답 유실"],
+  ["VERIFIED", "204"],
+  ["REJECTED", "204"],
+  ["CANCELED", "204"],
+] as const)(
+  "%s 삭제 %s · 권한과 접수를 확인하며 안내 재전송 시 삭제하지 않는다",
+  async (status, response) => {
     vi.clearAllMocks();
     vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.meemong.com");
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -27,7 +33,7 @@ it.each(["204", "응답 유실"])(
       name: "커트",
       designerUserId: 42,
       userInfo: { userId: 42, role: 2, displayName: "테스트" },
-      priceVerification: { status: "PENDING", submissionVersion: 3 },
+      priceVerification: { status, submissionVersion: 3 },
     } as ITimeSaleMenu;
     let latest = menu;
     const calls: string[] = [];
@@ -87,7 +93,10 @@ it.each(["204", "응답 유실"])(
           <QueryClientProvider client={client}>
             <MenuDeletionDialog
               menu={menu}
-              text="삭제 안내"
+              initialNotice={{
+                codes: status === "PENDING" ? ["CUSTOM"] : [],
+                custom: status === "PENDING" ? "삭제 안내" : "",
+              }}
               onCancel={vi.fn()}
               onDeleted={done}
             />
@@ -100,6 +109,15 @@ it.each(["204", "응답 유실"])(
       await act(async () =>
         document.querySelector<HTMLButtonElement>("[role=option]")!.click(),
       );
+      if (status !== "PENDING") {
+        expect(button("삭제 후 메시지 전송").disabled).toBe(true);
+        const checkbox = (label: string) =>
+          [...document.querySelectorAll("label")]
+            .find((el) => el.textContent === label)!
+            .querySelector("input")!;
+        await act(async () => checkbox("네이버보다 저렴하지 않음").click());
+        await act(async () => checkbox("다른 시술").click());
+      }
       await confirm();
       expect(fetch).not.toHaveBeenCalled();
       latest = {
@@ -108,9 +126,18 @@ it.each(["204", "응답 유실"])(
       };
       await confirm();
       expect(calls).toEqual(["get"]);
+      latest = {
+        ...menu,
+        priceVerification: {
+          ...menu.priceVerification!,
+          status: status === "VERIFIED" ? "CANCELED" : "VERIFIED",
+        },
+      };
+      await confirm();
+      expect(calls).toEqual(["get", "get"]);
       latest = menu;
       await confirm();
-      expect(calls).toEqual(["get", "get", "delete"]);
+      expect(calls).toEqual(["get", "get", "get", "delete"]);
       expect(done).not.toHaveBeenCalled();
       expect(mocks.send).not.toHaveBeenCalled();
       await confirm();
@@ -126,13 +153,14 @@ it.each(["204", "응답 유실"])(
         role: "DESIGNER",
         adminId: "admin",
         assignee: SUPPORT_CHAT_ASSIGNEES[0],
-        text: "삭제 안내",
+        text: `다음 리뷰특가 메뉴가 삭제되었습니다.\n‘커트’\n\n삭제 사유\n• ${status === "PENDING" ? "삭제 안내" : "네이버보다 저렴하지 않음\n• 다른 시술"}`,
         messageId: "menu_deleted_71",
       });
       await act(async () => button("메시지 재전송").click());
       expect(mocks.send).toHaveBeenCalledTimes(2);
       expect(mocks.send.mock.calls[1]).toEqual(mocks.send.mock.calls[0]);
       expect(calls).toEqual([
+        "get",
         "get",
         "get",
         "delete",

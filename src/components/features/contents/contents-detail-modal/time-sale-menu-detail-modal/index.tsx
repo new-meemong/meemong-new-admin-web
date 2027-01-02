@@ -15,6 +15,7 @@ import {
   usePutTimeSaleMenuMutation,
   timeSaleMenusQueryKeys,
 } from "@/queries/timeSaleMenus";
+import type { DeletionNotice } from "./deletion-notice";
 import { MenuDeletionDialog } from "./menu-deletion-dialog";
 import { VerificationPanel } from "./verification-panel";
 import { verificationSummaryKey } from "@/queries/timeSaleMenus";
@@ -111,7 +112,7 @@ export default function TimeSaleMenuDetailModal({
   const currentTimeSaleMenu = detail ?? timeSaleMenu;
   const [deletion, setDeletion] = React.useState<{
     menu: ITimeSaleMenu;
-    text: string;
+    initialNotice: DeletionNotice;
   } | null>(null);
   const [tab, setTab] = React.useState<"edit" | "verify" | null>(null);
   const activeTab =
@@ -241,8 +242,8 @@ export default function TimeSaleMenuDetailModal({
             <VerificationPanel
               key={`${detail.id}-${detail.priceVerification?.submissionVersion}-${detail.priceVerification?.status}`}
               menu={detail}
-              onDeleteRequest={(text) => {
-                setDeletion({ menu: detail, text });
+              onDeleteRequest={(initialNotice) => {
+                setDeletion({ menu: detail, initialNotice });
                 onDeletionOpenChange?.(true);
               }}
               onReload={() => detailQuery.refetch()}

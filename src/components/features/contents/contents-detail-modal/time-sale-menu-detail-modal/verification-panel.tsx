@@ -13,16 +13,11 @@ import { formatDate } from "@/utils/date";
 import { formatPrice } from "@/utils/price";
 import { toast } from "react-toastify";
 
-const reasons = [
-  ["MENU_OR_PRICE_NOT_VISIBLE", "메뉴 이름·가격이 안 보임"],
-  ["PRICE_MISMATCH", "가격 수정필요"],
-  ["NOT_NAVER_RESERVATION", "네이버 예약 화면 아님"],
-  ["OWNERSHIP_UNCLEAR", "본인 메뉴 확인 불가"],
-  ["DIFFERENT_TREATMENT", "다른 시술"],
-  ["NAVER_PRICE_CHANGED", "네이버 가격 바뀜"],
-  ["NOT_CHEAPER_THAN_NAVER", "네이버보다 저렴하지 않음"],
-  ["CUSTOM", "직접 입력"],
-] as const;
+import {
+  verificationReasons,
+  supportsDeletion,
+  type DeletionNotice,
+} from "./deletion-notice";
 
 function httpUrl(value?: string | null) {
   if (!value) return undefined;
@@ -45,7 +40,7 @@ export function VerificationPanel({
   menu: ITimeSaleMenu;
   onSaved: () => Promise<void>;
   onNext: () => Promise<void>;
-  onDeleteRequest?: (text: string) => void;
+  onDeleteRequest?: (notice: DeletionNotice) => void;
   onReload: () => Promise<unknown>;
 }) {
   const v = menu.priceVerification;
@@ -94,12 +89,9 @@ export function VerificationPanel({
       );
   }
   const saveDisabled = saveHints.length > 0;
-  const deletionReasons = codes.map((code) =>
-    code === "CUSTOM"
-      ? [trimmedTitle, description.trim()].filter(Boolean).join("\n")
-      : reasons.find(([key]) => key === code)?.[1],
-  );
-  const notice = `다음 리뷰특가 메뉴가 삭제되었습니다.\n‘${menu.name}’\n\n삭제 사유\n${deletionReasons.map((reason) => "• " + reason).join("\n")}`;
+  const pending = v?.status === "PENDING";
+  const showDelete =
+    supportsDeletion(v?.status) && (!pending || decision === "REJECTED");
   const labels = {
     VERIFIED: "인증",
     REJECTED: "인증 안 됨",
@@ -270,7 +262,7 @@ export function VerificationPanel({
           {(decision === "REJECTED" || decision === "CANCELED") && (
             <fieldset disabled={busy} className="my-5 space-y-2">
               <legend>이유 · 1개 이상</legend>
-              {reasons
+              {verificationReasons
                 .filter(([code]) =>
                   decision === "CANCELED"
                     ? [
@@ -376,12 +368,21 @@ export function VerificationPanel({
               건너뛰기
             </Button>
           )}
-          {decision === "REJECTED" && onDeleteRequest && (
+          {showDelete && onDeleteRequest && (
             <Button
               variant="destructive"
               className="h-[49px] w-[200px]"
-              disabled={saveDisabled}
-              onClick={() => onDeleteRequest(notice)}
+              disabled={busy}
+              onClick={() =>
+                onDeleteRequest({
+                  codes,
+                  custom: custom
+                    ? [trimmedTitle, description.trim()]
+                        .filter(Boolean)
+                        .join("\n")
+                    : "",
+                })
+              }
             >
               사유 전송 및 메뉴 삭제
             </Button>

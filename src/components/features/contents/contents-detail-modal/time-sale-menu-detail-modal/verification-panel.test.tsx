@@ -103,7 +103,11 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
     const remove = [...host.querySelectorAll("button")].find(
       (button) => button.textContent === "사유 전송 및 메뉴 삭제",
     )!;
-    expect(remove.disabled).toBe(true);
+    expect(remove.disabled).toBe(false);
+    await act(async () => remove.click());
+    expect(onDeleteRequest).toHaveBeenCalledWith({ codes: [], custom: "" });
+    expect(save.disabled).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
     const custom = reasons[6];
     await act(async () => custom.click());
     const title = host.querySelector<HTMLInputElement>(
@@ -137,9 +141,10 @@ it("화면에서 고른 사유 순서와 접수 버전을 전송하고 충돌 �
     expect(hint()).toBe("");
     await act(async () => reasons[5].click());
     await act(async () => remove.click());
-    expect(onDeleteRequest).toHaveBeenCalledWith(
-      `다음 리뷰특가 메뉴가 삭제되었습니다.\n‘테스트 메뉴’\n\n삭제 사유\n• ${longTitle}\n${"한".repeat(200)}\n• 네이버보다 저렴하지 않음`,
-    );
+    expect(onDeleteRequest).toHaveBeenCalledWith({
+      codes: ["CUSTOM", "NOT_CHEAPER_THAN_NAVER"],
+      custom: `${longTitle}\n${"한".repeat(200)}`,
+    });
     expect(fetch).not.toHaveBeenCalled();
     await act(async () => save.click());
     expect(JSON.parse(String(fetch.mock.calls[0][1].body))).toStrictEqual({
@@ -299,3 +304,65 @@ it("정가인증에 매장명과 앱 시술명, 커트 옵션을 함께 표시�
     ["시술 종류", "헤드스파, 컷트 포함"],
   ]);
 });
+
+it.each(["VERIFIED", "REJECTED", "CANCELED", "NONE"] as const)(
+  "%s에서 판정 변경 없이 삭제를 시작할 수 있는지 확인한다",
+  async (status) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const client = new QueryClient();
+    const onDeleteRequest = vi.fn();
+    try {
+      await act(async () =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <VerificationPanel
+              menu={
+                {
+                  id: 71,
+                  name: "테스트 메뉴",
+                  originalPrice: 20000,
+                  discountPrice: 20000,
+                  priceVerification: { status, submissionVersion: 7 },
+                } as ITimeSaleMenu
+              }
+              onDeleteRequest={onDeleteRequest}
+              onSaved={vi.fn()}
+              onReload={vi.fn()}
+              onNext={vi.fn()}
+            />
+          </QueryClientProvider>,
+        ),
+      );
+      const remove = [...host.querySelectorAll("button")].find(
+        (b) => b.textContent === "사유 전송 및 메뉴 삭제",
+      );
+      if (status === "NONE") {
+        expect(remove).toBeUndefined();
+        return;
+      }
+      expect(remove?.disabled).toBe(false);
+      await act(async () => remove!.click());
+      expect(onDeleteRequest).toHaveBeenCalledWith({ codes: [], custom: "" });
+      if (status === "VERIFIED") {
+        const pick = (label: string) =>
+          [...host.querySelectorAll("label")]
+            .find((el) => el.textContent?.trim() === label)!
+            .querySelector("input")!
+            .click();
+        await act(async () => pick("인증 취소"));
+        await act(async () => pick("네이버 가격 바뀜"));
+        await act(async () => remove!.click());
+        expect(onDeleteRequest).toHaveBeenLastCalledWith({
+          codes: ["NAVER_PRICE_CHANGED"],
+          custom: "",
+        });
+      }
+    } finally {
+      await act(async () => root.unmount());
+      client.clear();
+      vi.unstubAllGlobals();
+    }
+  },
+);
